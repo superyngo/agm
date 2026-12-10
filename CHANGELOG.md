@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12-10
+- docs: adopt repo-guides 4.0.0, replacing the frozen repo-docs: `CONTEXT.md` gets `Guide: repo-guides 4.0.0` and
+  cites `docs.folder-set` for the layout; `AGENTS.md` is the v6 index pinning the conduct and dev MUST rules — its
+  layout, freeze, glossary, ADR, backlog and per-task-commit lines are dropped as covered by those pins and
+  `docs.freeze`, `docs.glossary`, `docs.adr-scope`, `docs.deviation-adr`, `docs.backlog`, `docs.folder-set`,
+  `docs.reference-current`; its code limits (no printing under `src/tui/`, platform `#[cfg]` only in
+  `src/platform.rs`, destruction stays with the caller and is announced, link changes verified on the real binary)
+  stay as `## This repo` lines; the `anyhow::Result` error convention moves to
+  [architecture.md](docs/reference/architecture.md), which already held the build and test commands; no `Overrides`
+  line, no new ADR; `CLAUDE.md` is `@AGENTS.md`.
+
 ### 2026-12-09
 - docs: agent instruction file is `AGENTS.md`; `CLAUDE.md` is the single line `@AGENTS.md` (repo-guides `docs.instruction-file`, wensdev T11)
 

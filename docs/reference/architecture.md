@@ -76,6 +76,10 @@ See [cli.md](cli.md#agm-tool-link) for the full pre-handling table and
 - **Never destroy silently.** `linker` refuses to touch a real file or a wrongly-targeted link;
   destructive handling lives in the caller and is announced.
 
+## Code conventions
+
+- Errors are `anyhow::Result`, with context that names the path or tool involved.
+
 ## Build and test
 
 ```sh

@@ -5,7 +5,7 @@ investigation — lives in [`../spec/`](../spec/README.md), [`../plan/`](../plan
 [`../debug/`](../debug/README.md), or [`../audit/`](../audit/README.md), not here.
 
 - **[glossary.md](glossary.md)** — canonical vocabulary; read first.
-- **[architecture.md](architecture.md)** — module map, layering, data flow, build and test commands.
+- **[architecture.md](architecture.md)** — module map, layering, data flow, code conventions, build and test commands.
 - **[cli.md](cli.md)** — command surface, flags, per-command behavior, environment variables.
 - **[config.md](config.md)** — `config.toml` schema, path semantics, pre-registered tools, `agm init`.
 - **[linking.md](linking.md)** — link kinds per platform, `LinkStatus`, create/remove decision tables.

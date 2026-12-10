@@ -1,48 +1,30 @@
-# AGM — Agent Instructions
+<!-- repo-guides template instructions v6 @4.0.0 -->
+# AGENTS — agm
 
-Read [`CONTEXT.md`](CONTEXT.md) first. It indexes every document in this repo. Start with
-[`docs/reference/glossary.md`](docs/reference/glossary.md) — use its terms in code, output, and
-commit messages — then [`docs/reference/architecture.md`](docs/reference/architecture.md).
+Start at [CONTEXT.md](CONTEXT.md). Guide: repo-guides 4.0.0, Profile: dev.
+Follow the conduct of that profile (`repo-guides` skill, references/profiles/dev.md).
+User-level instructions win a contradiction with this file, except for `conduct.no-destroy`,
+`conduct.no-secrets`, `conduct.backup-outside-git`, and `ops.remote-gate`: there the stricter applies.
 
-This file holds repo conduct only. It deliberately does not restate reference material; if a
-fact about how AGM behaves is missing here, it belongs in `docs/reference/` and is linked from
-that folder's `README.md`.
+## Pinned MUST rules
 
-## Commands
+- `conduct.record-now` — write findings, decisions, follow-ups to their file in the same turn.
+- `conduct.align-done` — state facts, unknowns, what done looks like and how it is checked; confirm understanding before execution (pure questions exempt).
+- `conduct.approve-change` — every change waits for explicit approval, except kinds listed under `## Authorized without asking`; an approved plan covers only its listed steps.
+- `conduct.scratch-not-evidence` — committed docs never cite gitignored scratch.
+- `conduct.no-destroy` — no permanent deletion unless the owner names it; trash or archive.
+- `conduct.verify-real` — claim done only after checking the real result, not an exit code.
+- `conduct.no-secrets` — no secret written or printed; never guess one; ask the owner.
+- `conduct.backup-outside-git` — back up anything git does not track before changing it.
+- `conduct.task-commit` — each task ends with its changelog entry, docs, and one commit before the next.
+- `conduct.service-inbox` — if the repo has or reads a service inbox, triage it at session start, before other work.
+- `dev.plan-before-code` — before writing code, present the plan (files, approach, checks) and wait for approval.
+- `dev.bugfix-report` — a bug fix starts with a diagnosis report that ends the turn and waits for approval; no fix is exempt.
 
-```sh
-cargo build                 # debug
-cargo build --release       # → target/release/agm
-cargo test                  # unit + integration
-cargo test <name>           # single test
-cargo test -- --nocapture   # show println! output
-```
+## This repo
 
-## Conduct
-
-- **Reference is the source of truth.** Changing behavior means updating the matching file in
-  `docs/reference/` in the same commit. Never document behavior in this file.
-- **Records freeze.** Files in `docs/spec/`, `docs/plan/`, `docs/debug/`, `docs/audit/` are
-  historical. Do not edit a landed document except its `Status:` line (and mechanical path
-  repair when a file it cites moves) — write a new one and
-  point the old `Status:` at it.
-- **New term → glossary.** Add the entry in the same commit that introduces the term.
-- **Expensive decision → ADR.** One file in `docs/adr/`, never edited afterward. Deviating from
-  a MUST principle of the `repo-docs` rule set (formerly `wens-dev-principles`) also requires an
-  ADR citing it by number.
-- **Open work → [`docs/plan/BACKLOG.md`](docs/plan/BACKLOG.md).** The one living tracker; do not
-  start a new list elsewhere.
-- **New document → its folder `README.md` in the same commit.** An index that omits a file is a
-  bug.
-- **Errors:** `anyhow::Result`, with context that names the path or tool involved.
-- **No printing below the interface layer.** Anything reachable from `src/tui/` must return
-  messages instead of writing to stdout or stderr — see
-  [`docs/adr/0005-ratatui-tui-as-primary-interface.md`](docs/adr/0005-ratatui-tui-as-primary-interface.md).
-- **No `#[cfg(unix)]` / `#[cfg(windows)]` outside `src/platform.rs`** — see
-  [`docs/adr/0003-platform-abstraction-for-windows-links.md`](docs/adr/0003-platform-abstraction-for-windows-links.md).
-  `#[cfg(test)]` is not a platform gate.
-- **Never widen destruction.** Keep destructive handling in the caller, and keep it announced;
-  what `linker` refuses is in [`docs/reference/linking.md`](docs/reference/linking.md).
-- **Tests:** unit tests beside the code with `tempfile`; CLI behavior in `tests/` with
-  `assert_cmd`. Verify link changes on the real binary, not only in unit tests.
-- **Commit** code, `CHANGELOG.md`, and doc updates together, one self-contained commit per task.
+- No printing below the interface layer: anything reachable from `src/tui/` returns messages instead of writing to stdout or stderr ([ADR 0005](docs/adr/0005-ratatui-tui-as-primary-interface.md)).
+- No `#[cfg(unix)]` / `#[cfg(windows)]` outside `src/platform.rs`; `#[cfg(test)]` is not a platform gate ([ADR 0003](docs/adr/0003-platform-abstraction-for-windows-links.md)).
+- Never widen destruction: keep destructive handling in the caller, and keep it announced; what `linker` refuses is in [linking.md](docs/reference/linking.md).
+- Verify link changes on the real binary, not only in unit tests.
+- Commands, architecture and code conventions: [architecture.md](docs/reference/architecture.md).

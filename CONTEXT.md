@@ -5,6 +5,7 @@ stay here; everything else lives under `docs/`. The agent instruction file [`AGE
 `CLAUDE.md` and `GEMINI.md`) and `.github/copilot-instructions.md` carry repo conduct only and
 point back here.
 
+Guide: repo-guides 4.0.0
 Profile: dev
 
 | Folder | Holds | Canonical? | Lifecycle |
@@ -28,8 +29,8 @@ Profile: dev
 
 ## Conventions
 
-This layout follows the `repo-docs` rule set (formerly the `wens-dev-principles docs` domain). Two consequences worth stating up
-front:
+This layout follows the `repo-guides` rule set (`docs.folder-set`; formerly `repo-docs`, before that the
+`wens-dev-principles docs` domain). Two consequences worth stating up front:
 
 - A document in `spec/`, `plan/`, `debug/`, or `audit/` is **frozen**. Do not edit it to match
   new behavior — write a new document and point the old one's `Status:` line at it.
