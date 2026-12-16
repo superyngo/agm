@@ -7,6 +7,7 @@ by kebab title — `plan/2026-04-02-commands-support.md` ↔
 behavior lives in [`../reference/`](../reference/README.md).
 
 The living backlog is [BACKLOG.md](BACKLOG.md) — undated, never frozen while work is open.
+Older Done rows archive to [BACKLOG-done.md](BACKLOG-done.md).
 
 ## In progress
 

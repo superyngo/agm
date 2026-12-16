@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### 2026-12-16
 
 - docs: re-pin to repo-guides 5.1.1 (5.1.0 new SHOULDs docs.backlog-archive/docs.changelog-window/docs.summary-line; 5.1.1 a procedure wording fix): no new MUST, instructions stays v7. Thresholds: Done had 53 rows: 41 older rows moved verbatim to docs/plan/BACKLOG-done.md (10 kept); changelog window n/a (cuts releases)
+- docs: `docs/plan/README.md` now names `BACKLOG-done.md` (the earlier split missed this per the template)
 
 ### 2026-12-11
 
