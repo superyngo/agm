@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12-17
+
+- docs: re-pin to repo-guides 5.2.0 (5.1.2 nest-only, 5.1.3 work-only, 5.2.0 new SHOULDs conduct.sync-on-touch/conduct.backup-ledger — none apply here, no new MUST, no template change)
+
 ### 2026-12-16
 
 - docs: re-pin to repo-guides 5.1.1 (5.1.0 new SHOULDs docs.backlog-archive/docs.changelog-window/docs.summary-line; 5.1.1 a procedure wording fix): no new MUST, instructions stays v7. Thresholds: Done had 53 rows: 41 older rows moved verbatim to docs/plan/BACKLOG-done.md (10 kept); changelog window n/a (cuts releases)
@@ -18,7 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 2026-12-10
 - docs: adopt repo-guides 4.0.0, replacing the frozen repo-docs: `CONTEXT.md` gets `Guide: repo-guides 4.0.0` and
-  cites `docs.folder-set` for the layout; `AGENTS.md` is the v6 index pinning the conduct and dev MUST rules — its
+  cites `docs.folder-set` for the layout; `AGENTS.md` is the v6 index pinning the conduct and dev MUST rules â its
   layout, freeze, glossary, ADR, backlog and per-task-commit lines are dropped as covered by those pins and
   `docs.freeze`, `docs.glossary`, `docs.adr-scope`, `docs.deviation-adr`, `docs.backlog`, `docs.folder-set`,
   `docs.reference-current`; its code limits (no printing under `src/tui/`, platform `#[cfg]` only in
@@ -43,11 +47,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `brew`/`xcode-select` on macOS, `apt` on Linux) when something is missing
   (`init::check_dependencies`, `platform::install_hint`, `platform::vcredist_installed`).
 - Release workflow: upload the Windows zips to VirusTotal (`crazy-max/ghaction-virustotal@v5`, 4 req/min) and add the analysis links to the release body; skipped when the `VT_API_KEY` secret is unset. Documented in `docs/reference/releasing.md`.
-- Release workflow: bump `softprops/action-gh-release` v1 → v2 (v1's Node runtime is no longer supported on GitHub Actions; flagged by actionlint).
+- Release workflow: bump `softprops/action-gh-release` v1 â v2 (v1's Node runtime is no longer supported on GitHub Actions; flagged by actionlint).
 
 ### 2026-11-20
-- Docs: align with repo-docs rules — `Profile: dev` in `CONTEXT.md`; `Status:` on line 2 with fixed-set values in the debug note and the 2026-09-29 code / 2026-11-17 config audits; duplicate pre-template status lines removed from three frozen specs; audit, debug, spec and ADR indexes synced (ADR 0005 status `Implemented (2026-04-01)` with the 0006 partial supersession as a note line).
-- Docs: repo-docs wave B — BACKLOG: Open row B51 (v0.17.0 Windows release build failure), Done rows carry closing commit hashes, residuals of B45/B46/B50 and the i686 e2e failure moved to Watching (B52–B55); debug note cites file + symbol instead of line numbers; `AGENTS.md` links `docs/reference/linking.md` instead of restating linker behavior and names `repo-docs`; B51/B52 closed by `23e9bca` after the green v0.17.1 Windows release jobs (debug note Resolved, BACKLOG `Resolved (2026-11-20)`); `.github/copilot-instructions.md` conduct points at `AGENTS.md`; `.gitignore` ignores only `docs/tmp/*-scratch/`; glossary **Tool**/**Tool key** include OMP/`omp`.
+- Docs: align with repo-docs rules â `Profile: dev` in `CONTEXT.md`; `Status:` on line 2 with fixed-set values in the debug note and the 2026-09-29 code / 2026-11-17 config audits; duplicate pre-template status lines removed from three frozen specs; audit, debug, spec and ADR indexes synced (ADR 0005 status `Implemented (2026-04-01)` with the 0006 partial supersession as a note line).
+- Docs: repo-docs wave B â BACKLOG: Open row B51 (v0.17.0 Windows release build failure), Done rows carry closing commit hashes, residuals of B45/B46/B50 and the i686 e2e failure moved to Watching (B52âB55); debug note cites file + symbol instead of line numbers; `AGENTS.md` links `docs/reference/linking.md` instead of restating linker behavior and names `repo-docs`; B51/B52 closed by `23e9bca` after the green v0.17.1 Windows release jobs (debug note Resolved, BACKLOG `Resolved (2026-11-20)`); `.github/copilot-instructions.md` conduct points at `AGENTS.md`; `.gitignore` ignores only `docs/tmp/*-scratch/`; glossary **Tool**/**Tool key** include OMP/`omp`.
 
 ## [v0.17.1] - 2026-11-17
 - Fix Windows e2e failure `link_creates_missing_parent_of_nested_feature_dir`: add an `AGM_HOME` override (`paths::home_dir`) because `dirs::home_dir` ignores `$HOME` on Windows, so e2e tests ran against the real home; the e2e harness now sets it. Default behavior unchanged.
@@ -58,24 +62,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [v0.16.1] - 2026-09-29
 ### Fixed
-- Fixed every open backlog finding from the 2026-09-29 code audit (B1–B50): safer migration and unlink (no silent deletions, `.bak` leftovers kept), per-kind blocklists, source rename, Source Manager state and footer, CLI link/unlink feature table including commands, `$`/`~` path resolution, link-path collision refusal, git output routed through progress callbacks, `#[cfg]` confined to `src/platform.rs`, and config-editor schema validation with atomic writes.
+- Fixed every open backlog finding from the 2026-09-29 code audit (B1âB50): safer migration and unlink (no silent deletions, `.bak` leftovers kept), per-kind blocklists, source rename, Source Manager state and footer, CLI link/unlink feature table including commands, `$`/`~` path resolution, link-path collision refusal, git output routed through progress callbacks, `#[cfg]` confined to `src/platform.rs`, and config-editor schema validation with atomic writes.
 ### Changed
-- Refactors (S1–S4): shared scan/install/link helpers, split oversized TUI handlers and renderers, one runtime path resolver, `StatusCache` to remove render-time filesystem I/O, and new e2e tests running the real binary against a temporary `$HOME`.
+- Refactors (S1âS4): shared scan/install/link helpers, split oversized TUI handlers and renderers, one runtime path resolver, `StatusCache` to remove render-time filesystem I/O, and new e2e tests running the real binary against a temporary `$HOME`.
 ### Docs
 - Updated `docs/reference/*`, `KEYMAP.md`, the glossary and the backlog; the audit report is marked resolved.
 
 ## [v0.16.0] - 2026-09-03
 
 ### Added
-- 2026-09-02: `src/tui/shell.rs` — a unified shell process hosting the **Tool Manager** and
+- 2026-09-02: `src/tui/shell.rs` â a unified shell process hosting the **Tool Manager** and
   **Source Manager** as two screens switched with `Tab` / `Shift+Tab`. `Tab` is intercepted only
   when the active screen has no modal open, so search input, add/rename prompts, confirmations,
   and the Help/About panel's own `Tab` cycle are unaffected. A screen is built lazily on first
   visit; once built it stays alive (cursor, expanded rows, log preserved across switches), and
   the Source Manager's background `git` work keeps draining every tick regardless of which
   screen is active. See [ADR 0006](docs/adr/0006-unified-shell-with-tab-switching.md).
-- 2026-09-02: `docs/reference/` — the new source of truth for current behavior: `glossary.md` (canonical vocabulary), `architecture.md`, `cli.md`, `config.md`, `linking.md`, `sources.md`, `tui.md`, `KEYMAP.md`.
-- 2026-09-02: `docs/adr/` — six ADRs recording decisions: config-only tool registry (0001), links not copies (0002), Windows junction/hardlink abstraction (0003), `SKILL.md` marker with filesystem-derived state (0004), ratatui TUI as primary interface (0005), unified shell with Tab switching (0006).
+- 2026-09-02: `docs/reference/` â the new source of truth for current behavior: `glossary.md` (canonical vocabulary), `architecture.md`, `cli.md`, `config.md`, `linking.md`, `sources.md`, `tui.md`, `KEYMAP.md`.
+- 2026-09-02: `docs/adr/` â six ADRs recording decisions: config-only tool registry (0001), links not copies (0002), Windows junction/hardlink abstraction (0003), `SKILL.md` marker with filesystem-derived state (0004), ratatui TUI as primary interface (0005), unified shell with Tab switching (0006).
 
 ### Changed
 - 2026-09-02: Bare `agm` (no subcommand) now opens the unified shell on the Tool Manager tab,
@@ -100,25 +104,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [v0.15.0] - 2026-07-18
 
 ### Added
-- 2026-07-18: Help / About panel in both TUIs (Tool Manager and Source Manager). Press `?` to open a scrollable popup with two tabs — `Help` (surface-specific keybindings) and `About` (app name, version, description, single-sourced from `CARGO_PKG_*`). The title bar shows BOTH tabs at once (`▸ Help  ·  About`) so it is obvious the panel is switchable; `Tab` cycles tabs, `?`/`Esc` closes. The footer hints now include `?` for help.
+- 2026-07-18: Help / About panel in both TUIs (Tool Manager and Source Manager). Press `?` to open a scrollable popup with two tabs â `Help` (surface-specific keybindings) and `About` (app name, version, description, single-sourced from `CARGO_PKG_*`). The title bar shows BOTH tabs at once (`â¸ Help  Â·  About`) so it is obvious the panel is switchable; `Tab` cycles tabs, `?`/`Esc` closes. The footer hints now include `?` for help.
 - 2026-07-18: `NO_COLOR` is now honored by the TUIs (not just the CLI). When the env var is set, the TUI strips fg/bg colors at the buffer level while keeping bold/italic modifiers, so the cursor marker and headers remain visible in monochrome.
 
 ### Changed
-- 2026-07-18: Both TUI title bars now derive the app name from `CARGO_PKG_NAME` (`agm — Tool Manager`, `agm — Source Manager`) instead of a hardcoded `"AGM …"` string, so the manifest stays the single source of truth.
-- 2026-07-18: `Esc` is now consistent across both TUIs — it peels ONE layer (closes the open popup, clears the status line, or clears the search/selection filter) and no longer quits the Tool Manager. Use `q` or `Ctrl+C` to quit either TUI (matches the Source Manager's pre-existing behavior; principle 14).
+- 2026-07-18: Both TUI title bars now derive the app name from `CARGO_PKG_NAME` (`agm â Tool Manager`, `agm â Source Manager`) instead of a hardcoded `"AGM â¦"` string, so the manifest stays the single source of truth.
+- 2026-07-18: `Esc` is now consistent across both TUIs â it peels ONE layer (closes the open popup, clears the status line, or clears the search/selection filter) and no longer quits the Tool Manager. Use `q` or `Ctrl+C` to quit either TUI (matches the Source Manager's pre-existing behavior; principle 14).
 - 2026-07-18: Extracted shared TUI helpers (`hint_key`, `hint_text`, `StatusLine`, NO_COLOR strip) into `src/tui/style.rs` to deduplicate `tool.rs` and `source.rs`.
 
 ### Fixed
 - 2026-07-18: Path-editor popup (`e` on agm skills/agents/commands/source paths in the Tool Manager) no longer panics on non-ASCII paths. The popup now uses the char-indexed `TextInput` instead of byte-indexed `String::insert`/`remove`, which panicked when the cursor sat inside a multibyte codepoint (CJK, emoji).
 - 2026-07-18: Fuzzy search input in the Source Manager no longer panics when the trailing character of the query is multibyte and the user presses `Backspace`. The query is now a `TextInput`; the previous `String::pop` removed the last byte and could slice mid-codepoint.
 - 2026-07-18: Multi-selection in the Source Manager is now preserved across rescans (refresh, source add, source delete, source rename). Previously the selection was dropped whenever the underlying groups were re-scanned; now it is snapshotted by (group name, item name) and re-resolved against the new indices.
-- 2026-07-18: README corrected — the Tool Manager log popup is opened with `o`, not `l`.
+- 2026-07-18: README corrected â the Tool Manager log popup is opened with `o`, not `l`.
 - Update Cargo.lock to match v0.14.0 (CI builds were failing due to lock file mismatch)
 
 ## [v0.14.0] - 2026-06-26
 
 ### Changed
-- Shift+↑/↓ multi-select now uses a temporary preview overlay — the shift-drag range is shown visually but not committed to the selection until Shift is released (any non-Shift action). This prevents accidentally clearing manually-selected items when the shift range overlaps them. Anchor-based: reversing direction shrinks the preview instead of accumulating.
+- Shift+â/â multi-select now uses a temporary preview overlay â the shift-drag range is shown visually but not committed to the selection until Shift is released (any non-Shift action). This prevents accidentally clearing manually-selected items when the shift range overlaps them. Anchor-based: reversing direction shrinks the preview instead of accumulating.
 
 ### Added
 - `Ctrl+A` in the Source Manager TUI selects all items belonging to the same source/repo as the cursor. Works on SourceHeader, SkillItem, AgentItem, and CommandItem rows.
@@ -126,7 +130,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [v0.13.0] - 2026-06-22
 
 ### Added
-- 2026-06-22: Multi-select in the Source Manager TUI. Press `s` to toggle-select the item under the cursor and `Shift+↑/↓` to continuously range-select across items (header rows are skipped). With items selected, `l` installs or uninstalls them all in one confirmed batch (direction is install-all if any selected item is not installed, otherwise uninstall-all). `Esc` clears the selection. Selected items show a `●` marker and a count in the status line.
+- 2026-06-22: Multi-select in the Source Manager TUI. Press `s` to toggle-select the item under the cursor and `Shift+â/â` to continuously range-select across items (header rows are skipped). With items selected, `l` installs or uninstalls them all in one confirmed batch (direction is install-all if any selected item is not installed, otherwise uninstall-all). `Esc` clears the selection. Selected items show a `â` marker and a count in the status line.
 
 ## [v0.12.0] - 2026-06-22
 
@@ -134,10 +138,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 2026-06-22: The Source Manager and Tool Manager TUI headers now show the current version (`v{x.y.z}`) right-aligned in the title bar.
 
 ### Changed
-- 2026-06-22: Adding a source in the Source Manager TUI now runs the clone/copy on a background thread, so the UI stays responsive for large repos (previously the terminal froze during the clone). The add no longer auto-installs every skill it finds — the new source appears in the list and you expand it to link the skills you want.
+- 2026-06-22: Adding a source in the Source Manager TUI now runs the clone/copy on a background thread, so the UI stays responsive for large repos (previously the terminal froze during the clone). The add no longer auto-installs every skill it finds â the new source appears in the list and you expand it to link the skills you want.
 - 2026-06-22: `git clone` now uses `--depth 1` (shallow clone) to drastically reduce download size for large source repos. `git pull` updates still work.
 - 2026-06-22: Bulk install in the Source Manager now reports skills/agents/commands skipped because their name is already in use (duplicate/vendored copies of the same skill). The status line and log explain the gap (e.g. `Installed 369 skill(s); skipped 143 duplicate-named`) instead of silently linking fewer than the total shown.
-- 2026-06-22: The info popup (`i`) now summarizes duplicate-named entries: the repo info shows per-category duplicate counts within that source, and the category (skills/agents/commands root) info shows the total duplicate-named count across all sources — making it clear why the linked count can't reach the total.
+- 2026-06-22: The info popup (`i`) now summarizes duplicate-named entries: the repo info shows per-category duplicate counts within that source, and the category (skills/agents/commands root) info shows the total duplicate-named count across all sources â making it clear why the linked count can't reach the total.
 
 ## [v0.11.0] - 2026-06-03
 
@@ -151,7 +155,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [v0.10.0] - 2026-05-25
 
 ### Changed
-- 2026-05-25: Renamed the `central` concept to `agm` throughout — the TUI tree section now reads `agm`, the config section is `[agm]`, and internal types are `AgmConfig`/`AgmField`. Existing configs using `[central]` still load via a serde alias and are re-saved as `[agm]`.
+- 2026-05-25: Renamed the `central` concept to `agm` throughout â the TUI tree section now reads `agm`, the config section is `[agm]`, and internal types are `AgmConfig`/`AgmField`. Existing configs using `[central]` still load via a serde alias and are re-saved as `[agm]`.
 
 ### Fixed
 - 2026-05-25: Source skill/agent info popup can now scroll to the true bottom of word-wrapped content. Scroll bounds and the page indicator are now computed from the wrapped row count (via `Paragraph::line_count`) instead of the pre-wrap logical line count, so `End`/`PageDown` no longer stop short of the last section. The page indicator also snaps to the last page (e.g. `6/6`) once the bottom is reached, instead of reading `5/6`.
@@ -167,9 +171,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CLI restructured to use explicit subcommands. Removed: `agm tool -l/-u/-s`, `agm source -a/-u/-l/--add/--update/--list`. Replacements: `agm tool link|unlink|status`, `agm source add|update|list`.
 
 ### Added
-- `agm source del <name|url>` — delete a source.
-- `agm source rename <old> <new>` — rename a source folder and relink installed items.
-- `agm source add -n,--name <name>` — override the cloned/copied directory name.
+- `agm source del <name|url>` â delete a source.
+- `agm source rename <old> <new>` â rename a source folder and relink installed items.
+- `agm source add -n,--name <name>` â override the cloned/copied directory name.
 - TUI: `r` opens rename for the focused source row; `F5` refreshes the list.
 - TUI info popups now display preload-char counts (`name` + `description` for skills; whole file for agents/commands) with rollups at source and category levels.
 
@@ -225,14 +229,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [v0.7.2] - 2026-04-03
 
 ### Added
-- Show link path for disabled features in tool TUI status rows (e.g., `commands disabled → ~/.claude/commands`)
-- Central feature toggle — reorder, `i` key, popup, rendering, guards
+- Show link path for disabled features in tool TUI status rows (e.g., `commands disabled â ~/.claude/commands`)
+- Central feature toggle â reorder, `i` key, popup, rendering, guards
 - CLI `link_all`, `unlink_all`, and `status` skip disabled features
 - Gray out disabled categories in source view with `i` key guard
 
 ### Changed
 - Use `TOGGLEABLE_FEATURES` constant in `execute_toggle_feature`
-- Review fixes — info popup disabled guard, `compute_tool_status`, refactor
+- Review fixes â info popup disabled guard, `compute_tool_status`, refactor
 
 ## [v0.7.1] - 2026-04-02
 
@@ -243,10 +247,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Breaking Changes
 - **CLI consolidation:** Removed subcommands `link`, `unlink`, `status`, `config`, `prompt`, `auth`, `mcp`. All tool management is now under `agm tool`:
-  - `agm tool` — Interactive TUI for managing tools, links, and configuration
-  - `agm tool --link` — Link all tools (replaces `agm link`)
-  - `agm tool --unlink` — Unlink all tools (replaces `agm unlink`)
-  - `agm tool --status` — Show status table (replaces `agm status`)
+  - `agm tool` â Interactive TUI for managing tools, links, and configuration
+  - `agm tool --link` â Link all tools (replaces `agm link`)
+  - `agm tool --unlink` â Unlink all tools (replaces `agm unlink`)
+  - `agm tool --status` â Show status table (replaces `agm status`)
   - Editing config/prompt/auth/mcp files is done via the TUI (`e` key)
 
 ### Added
@@ -264,7 +268,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Integration tests for new CLI structure
 
 ### Changed
-- Moved `manage.rs` → `src/tui/source.rs` as part of TUI module reorganization
+- Moved `manage.rs` â `src/tui/source.rs` as part of TUI module reorganization
 - Extracted `migrate_tool_dir()` and `copy_dir_all()` to `skills.rs` for reuse
 - Added quiet linker variants (`create_link_quiet`, `remove_link_quiet`) for TUI use
 
@@ -281,7 +285,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Agent discovery from `agents/` folders in source repos
   - Agent install/uninstall/prune operations
 - **3 new default tools** (7 total): Codex CLI, Pi, Crush
-- **Interactive TUI overhaul** with 3-level hierarchy (Category → Source → Item)
+- **Interactive TUI overhaul** with 3-level hierarchy (Category â Source â Item)
   - Collapse/expand with space/enter, `0` (collapse all), `9` (expand all)
   - Fuzzy search with `/` key
   - Quick keys: `a` (add), `u` (update), `d` (delete)
@@ -415,10 +419,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - After (v0.1.1): `agm edit <file_type> [tool]`
 
 Examples:
-- `agm edit claude config` → `agm edit config claude`
-- `agm edit gemini auth` → `agm edit auth gemini`
-- `agm edit prompt` → **unchanged** (opens MASTER.md)
-- `agm edit config` → **unchanged** (opens agm config.toml)
+- `agm edit claude config` â `agm edit config claude`
+- `agm edit gemini auth` â `agm edit auth gemini`
+- `agm edit prompt` â **unchanged** (opens MASTER.md)
+- `agm edit config` â **unchanged** (opens agm config.toml)
 
 ## [v0.1.0] - 2026-02-14
 
