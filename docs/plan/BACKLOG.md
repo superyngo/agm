@@ -11,13 +11,7 @@ B56–B83 come from the [2026-12-23 code audit](../audit/2026-12-23-code-audit.m
 
 | ID | Opened | Verified | Pri | Finding | Evidence | Effort | Acceptance |
 |---|---|---|---|---|---|---|---|
-| B70 | 2026-12-23 | 2026-12-23 | Medium | M9: opening the Source tab installs newly pushed items without asking. Owner decision 2026-12-23: list new items, user chooses | `src/tui/source.rs` `do_update`; `src/skills.rs` `update_all_with_progress` | S | Opening the tab installs nothing new; new items are listed until chosen. Settle CLI `source add`/`update` in the plan |
 | B71 | 2026-12-23 | 2026-12-23 | Medium | M10: release workflow supply chain (mutable action tags, broad permissions, `cross` from HEAD, tag input in shell) | `.github/workflows/release.yml` | S | Actions and `cross` pinned; write access only in the release job |
-| B72 | 2026-12-23 | 2026-12-23 | Medium | M11: 47% line coverage; `tests/cli.rs` uses the developer's real home | `tests/e2e.rs`; `tests/cli.rs` | M | Each reproduced finding has an e2e test; all tests set `AGM_HOME` |
-| B73 | 2026-12-23 | 2026-12-23 | Medium | M12: every scan spawns `git` per repo, on the UI thread | `src/skills.rs` `resolve_repo_url`, `scan_all_sources` | S | `tool status` spawns no `git` |
-| B74 | 2026-12-23 | 2026-12-23 | Medium | M13: leftovers of S1–S3: repeated Feature lists, `linker`↔`skills` cycle, identical Info structs | `src/main.rs` `FEATURES`; `src/tui/tool.rs` `LinkField`; `src/status.rs`; `src/config.rs`; `src/linker.rs` `detach_copy` | M–L | Reduced as the code is touched; no standalone project |
-| B75 | 2026-12-23 | 2026-12-23 | Medium | M14: Windows pull breaks hardlinks, so installed agents/commands keep the old version | `src/skills.rs` `install_md_item`, `update_all_with_progress` | S | Changed item is relinked after a pull; test green on Windows |
-| B85 | 2026-12-23 | 2026-12-23 | Low | A real skill directory holding a relative link to something outside it (`shared -> ../_shared`) has that link broken when it is moved into the store (found while fixing B58; by reading) | `src/skills.rs` `move_into_store` | S | The inner link still resolves after `agm tool link`; e2e test |
 
 ## Pending verification
 
@@ -36,18 +30,19 @@ _None._
 | B53: `src/skills.rs` module split not done (residual of B50 / audit §S8) | Tests already moved to the end; a split is churn without a feature driving it | Next feature that adds a responsibility to `src/skills.rs` | 2026-11-20 |
 | B54: blocked-link orchestration still lives in the Tool Manager only (`src/tui/tool.rs` `ToolApp::handle_blocked_link`) — residual of B45 / audit §S3 | Migration dispatch and TOML splicing are shared; the CLI path works; B56 and B62 changed both sides by one condition each, not enough to merge them | Next change to blocked-link handling in either front-end | 2026-12-23 |
 | B55: linear render/hint builders slightly over the 100-line lint — residual of B46 / audit §S4 | Linear builders; splitting them adds indirection | `clippy::too_many_lines` enabled, or a builder grows further | 2026-11-20 |
+| B74: leftovers of S1–S3 (audit M13): the four **Feature**s listed in several places (`src/main.rs` `FEATURES`, `src/tui/tool.rs` `LinkField`, `src/status.rs`, `src/config.rs`), `linker`↔`skills` cycle (`src/linker.rs` `detach_copy`). The three identical Info structs were merged with B70 | Owner decision 2026-12-23: reduce as the code is touched, no standalone project | Next change to a **Feature** list or to `detach_copy` | 2026-12-23 |
 
 ## Done
 
 | ID | Finding | Closed by |
 |---|---|---|
-| B68 | M7: TUI config save replaces a symlinked config and overwrites outside edits | `e88b050` |
-| B69 | M8: `agm source update` exits 0 when pulls fail | `595d3b7` |
-| B76 | L1: failed install clears the Blocklist entry | `f77fb11` |
-| B77 | L2: preload count wrong for `>-` and `\|-` descriptions | `c688396` |
-| B78 | L3: "Clone removed" printed after a pull | `15550f3` |
 | B79 | L4: typed URL discarded while a task runs | `7ad2539` |
 | B80 | L5: I/O error in the TUI loop skips terminal restore | `cb516e8` |
 | B81 | L6: dead code and a stale comment | `d0549a7` |
 | B82 | L7: doc drift in cli.md, sources.md and the `AGENTS.md` guide version | `8244ba8` |
 | B83 | L8: README install commands contain `YOUR_USERNAME`; no `LICENSE` | `379b723` |
+| B70 | M9: opening the Source tab installs newly pushed items without asking. Owner decision 2026-12-23: list new items, user chooses | `4354aad` |
+| B72 | M11: 47% line coverage; `tests/cli.rs` uses the developer's real home | `39b12d7` |
+| B73 | M12: every scan spawns `git` per repo, on the UI thread | `55f9cd7` |
+| B75 | M14: Windows pull breaks hardlinks, so installed agents/commands keep the old version | `ef93aff` |
+| B85 | A real skill directory holding a relative link to something outside it (`shared -> ../_shared`) has that link broken when it is moved into the store (found while fixing B58; by reading) | `14a5788` |
