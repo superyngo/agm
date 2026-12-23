@@ -683,3 +683,32 @@ fn source_update_fails_when_a_pull_fails_but_tries_every_repo() {
     assert!(out.contains("Updated 1/3"), "{out}");
     assert!(stderr(&run).contains("2 of 3"), "{}", stderr(&run));
 }
+
+#[test]
+fn reserved_names_are_refused_and_a_rename_keeps_items_installed() {
+    let (home, _up) = setup_repo();
+    let h = home.path();
+    let source = h.join(".local/share/agm/source");
+    for name in ["local", "AGM_Tools"] {
+        let run = agm(h).args(["source", "rename", "repo", name]).assert();
+        let err = stderr(&run.failure());
+        assert!(err.contains("reserved"), "{err}");
+        assert!(source.join("repo/.git").exists());
+    }
+
+    let rename = ["source", "rename", "repo", "other"];
+    agm(h).args(rename).assert().success();
+    assert!(source.join("other/.git").exists());
+    let installed = h.join(".local/share/agm/skills/one/SKILL.md");
+    assert_eq!(fs::read_to_string(&installed).unwrap(), "body");
+    let run = agm(h).args(["source", "list"]).assert().success();
+    let out = String::from_utf8_lossy(&run.get_output().stdout).into_owned();
+    assert!(
+        out.contains("1 source(s), 1 skill(s) (1 installed)"),
+        "{out}"
+    );
+
+    agm(h).args(["source", "del", "other"]).assert().success();
+    assert_eq!(names_in(&source), [""; 0]);
+    assert_eq!(store_items(h, "skills"), [""; 0]);
+}

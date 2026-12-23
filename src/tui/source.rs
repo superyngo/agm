@@ -3095,6 +3095,38 @@ mod tests {
         assert!(one.join("SKILL.md").exists(), "skipping uninstalls nothing");
     }
 
+    /// Opening the screen starts an update; whatever it finds is shown, not installed.
+    #[test]
+    fn an_update_shows_new_items_and_installs_nothing() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo = tmp.path().join("a/source/repo");
+        std::fs::create_dir_all(repo.join("one")).unwrap();
+        std::fs::write(repo.join("one/SKILL.md"), "body").unwrap();
+        // Not a working clone: its pull fails, which must not hide the item.
+        std::fs::create_dir(repo.join(".git")).unwrap();
+
+        let mut app = App::build(config_at(tmp.path(), "a"));
+        for _ in 0..500 {
+            app.tick();
+            if app.background_task.as_ref().is_some_and(|t| !t.is_running) {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        app.expand_all();
+        app.cursor = 2;
+        let backend = ratatui::backend::TestBackend::new(110, 20);
+        let mut terminal = ratatui::Terminal::new(backend).unwrap();
+        terminal.draw(|f| super::render(&mut app, f)).unwrap();
+        let screen = terminal.backend().to_string();
+
+        for text in ["Skills [0/1] 1 new", "(repo)  [0/1] 1 new", "x skip new"] {
+            assert!(screen.contains(text), "{text}: {screen}");
+        }
+        assert!(screen.contains("1 new item(s)"), "{screen}");
+        assert!(!tmp.path().join("a/skills/one").exists());
+    }
+
     #[test]
     fn row_leaf_key_maps_leaves_and_skips_headers() {
         assert_eq!(
