@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - fix: the Tool Manager no longer shows `✓` when a migration or copy-back failed; toggling a feature or a whole tool shows how many failed (B66)
 - fix: with the central prompt missing, the Tool Manager leaves the tool's prompt location as it is instead of creating a dangling link or removing a `wrong` one (B84)
 - docs: close BACKLOG B57, B58, B63, B65, B66 and B84, open B85 (relative links inside a migrated skill), archive six older Done rows
+- fix: saving from the Tool Manager keeps a symlinked `config.toml` a symlink and keeps edits made elsewhere; an invalid config is left alone and no link is touched (B68)
 
 ### 2026-12-17
 

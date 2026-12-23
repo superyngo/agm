@@ -1128,6 +1128,17 @@ impl ToolApp {
         });
     }
 
+    /// Apply one change to config.toml. Re-reads the file first, so edits made
+    /// outside AGM survive; on any error neither the file nor `self.config` changes.
+    fn update_config(&mut self, change: impl FnOnce(&mut AgmConfig)) -> anyhow::Result<()> {
+        let path = self.config_path.clone().unwrap_or_else(Config::config_path);
+        let mut config = Config::load_from(Some(path.clone()))?;
+        change(&mut config.agm);
+        config.save_to(&path)?;
+        self.config = config;
+        Ok(())
+    }
+
     fn execute_toggle_feature(&mut self, feature: &str, enabling: bool) {
         use super::log::LogLevel;
 
@@ -1138,6 +1149,20 @@ impl ToolApp {
         let Some(link_field) = LinkField::from_key(feature) else {
             return;
         };
+
+        // Save first: when that fails, no link is touched.
+        let saved = self.update_config(|agm| {
+            agm.disabled.retain(|d| d != feature);
+            if !enabling {
+                agm.disabled.push(feature.to_string());
+            }
+        });
+        if let Err(e) = saved {
+            self.log
+                .push(LogLevel::Error, format!("Failed to save config: {:#}", e));
+            self.set_status(format!("✗ Save failed: {}", e));
+            return;
+        }
 
         let tool_keys: Vec<String> = self
             .config
@@ -1150,11 +1175,6 @@ impl ToolApp {
         let mut success_count = 0;
         let mut fail_count = 0;
 
-        if enabling {
-            // Remove from disabled list first
-            self.config.agm.disabled.retain(|d| d != feature);
-        }
-
         // Bring every installed tool to the wanted state
         for key in &tool_keys {
             if let Some((link_path, target, is_dir, _)) = self.get_link_paths(key, &link_field) {
@@ -1166,18 +1186,6 @@ impl ToolApp {
                     fail_count += 1;
                 }
             }
-        }
-
-        // Add to disabled list
-        if !enabling && !self.config.agm.disabled.contains(&feature.to_string()) {
-            self.config.agm.disabled.push(feature.to_string());
-        }
-
-        // Save config
-        let config_path = self.config_path.clone().unwrap_or_else(Config::config_path);
-        if let Err(e) = self.config.save_to(&config_path) {
-            self.log
-                .push(LogLevel::Error, format!("Failed to save config: {}", e));
         }
 
         let action = if enabling { "Enabled" } else { "Disabled" };
@@ -1614,12 +1622,7 @@ impl ToolApp {
                     return;
                 }
 
-                // Atomic write: temp file in the same directory, then rename.
-                let staged = config_path.with_extension("toml.agm-tmp");
-                if let Err(e) = std::fs::write(&staged, &new_config_text)
-                    .and_then(|_| std::fs::rename(&staged, &config_path))
-                {
-                    let _ = std::fs::remove_file(&staged);
+                if let Err(e) = Config::write_text(&config_path, &new_config_text) {
                     self.set_status(format!("✗ Failed to write config: {}", e));
                     return;
                 }
@@ -1697,18 +1700,16 @@ impl ToolApp {
     fn save_agm_path(&mut self, field: AgmField, value: String) {
         use super::log::LogLevel;
         let contracted = contract_tilde(&expand_tilde(&value));
-        match field {
-            AgmField::Skills => self.config.agm.skills_source = contracted.clone(),
-            AgmField::Agents => self.config.agm.agents_source = contracted.clone(),
-            AgmField::Commands => self.config.agm.commands_source = contracted.clone(),
-            AgmField::Source => self.config.agm.source_dir = contracted.clone(),
-            _ => return,
-        };
-        let save_result = if let Some(ref path) = self.config_path {
-            self.config.save_to(path)
-        } else {
-            self.config.save()
-        };
+        if field == AgmField::Prompt {
+            return;
+        }
+        let save_result = self.update_config(|agm| match field {
+            AgmField::Skills => agm.skills_source = contracted.clone(),
+            AgmField::Agents => agm.agents_source = contracted.clone(),
+            AgmField::Commands => agm.commands_source = contracted.clone(),
+            AgmField::Source => agm.source_dir = contracted.clone(),
+            AgmField::Prompt => {}
+        });
         match save_result {
             Ok(()) => {
                 let expanded_path = expand_tilde(&contracted);
@@ -2580,6 +2581,7 @@ mod tests {
         for kind in ["skills", "agents", "commands"] {
             std::fs::create_dir_all(tmp.join("store").join(kind)).unwrap();
         }
+        config.save_to(&tmp.join("config.toml")).unwrap();
         let app = ToolApp::new(config, Some(tmp.join("config.toml")));
         (app, dir)
     }
@@ -2587,6 +2589,41 @@ mod tests {
     fn status(app: &ToolApp) -> String {
         let line = app.status_message.to_line();
         line.spans.iter().map(|s| s.content.as_ref()).collect()
+    }
+
+    #[test]
+    fn saving_keeps_edits_made_outside_the_tui() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (mut app, _) = app_in(tmp.path());
+        let path = tmp.path().join("config.toml");
+        let mut outside = Config::load_from(Some(path.clone())).unwrap();
+        outside.editor = "nvim".into();
+        outside.save_to(&path).unwrap();
+
+        app.execute_toggle_feature("commands", false);
+        app.save_agm_path(AgmField::Agents, "~/elsewhere".into());
+
+        let saved = Config::load_from(Some(path)).unwrap();
+        assert_eq!(saved.editor, "nvim");
+        assert_eq!(saved.agm.disabled, ["commands"]);
+        assert_eq!(saved.agm.agents_source, "~/elsewhere");
+    }
+
+    #[test]
+    fn an_invalid_config_is_not_overwritten_and_no_link_is_touched() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (mut app, dir) = app_in(tmp.path());
+        let path = tmp.path().join("config.toml");
+        app.toggle_link("claude", &LinkField::Skills);
+        assert!(crate::platform::is_dir_link(&dir.join("skills")));
+        std::fs::write(&path, "half [ edited").unwrap();
+
+        app.execute_toggle_feature("skills", false);
+
+        assert!(status(&app).contains('✗'), "{}", status(&app));
+        assert!(crate::platform::is_dir_link(&dir.join("skills")));
+        assert!(app.config.agm.disabled.is_empty());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "half [ edited");
     }
 
     /// A real skills directory that cannot be migrated: the store's parent is a file.

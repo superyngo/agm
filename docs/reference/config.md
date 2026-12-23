@@ -20,6 +20,8 @@ itself).
 Malformed TOML surfaces the `toml` parse error. Saving writes
 `toml::to_string_pretty`, creating parent directories as needed — **comments and key order in a
 hand-edited file are not preserved** when AGM saves (the TUI saves on config edits).
+A symlinked config stays a symlink; its target is written. The TUI re-reads the file before saving
+and changes only its own setting, so edits made elsewhere survive; an invalid file is not saved over.
 
 ## Top-level schema
 
