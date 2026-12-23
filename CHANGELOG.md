@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - fix: a failed skill install keeps the Blocklist entry, so updates still skip that skill (B76)
 - fix: the preload count covers the whole description when it starts with `>-`, `|-` or similar (B77)
 - fix: adding a repo that is already there and has nothing to install no longer says "Clone removed" (B78)
+- fix: the terminal is restored when the TUI ends with an error, for example with redirected input on macOS (B80)
 
 ### 2026-12-17
 
