@@ -2606,7 +2606,10 @@ mod tests {
         let saved = Config::load_from(Some(path)).unwrap();
         assert_eq!(saved.editor, "nvim");
         assert_eq!(saved.agm.disabled, ["commands"]);
-        assert_eq!(saved.agm.agents_source, "~/elsewhere");
+        assert_eq!(
+            expand_tilde(&saved.agm.agents_source),
+            expand_tilde("~/elsewhere")
+        );
     }
 
     #[test]

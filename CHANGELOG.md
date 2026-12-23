@@ -37,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - docs: add the MIT licence and fix the README install commands: real repository name, and the install script's current file name (B83)
 - chore: `cargo update`; `cargo audit` no longer reports vulnerabilities
 - docs: close BACKLOG B64, B67–B69 and B76–B83, archive older Done rows
+- test: compare the saved path, not its separators, so the config test passes on Windows
 
 ### 2026-12-17
 
