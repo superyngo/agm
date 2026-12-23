@@ -496,6 +496,72 @@ fn git(dir: &Path, args: &[&str]) {
     assert!(done.status.success(), "git {args:?}: {done:?}");
 }
 
+/// An upstream repo with one skill, and a clone of it added as source `repo` with `--all`.
+fn setup_repo() -> (TempDir, std::path::PathBuf) {
+    let home = setup();
+    let up = home.path().join("upstream/repo");
+    write(&up.join("one/SKILL.md"), "body");
+    git(&up, &["init", "-q"]);
+    push(&up);
+    let url = format!("file://{}", up.to_string_lossy().replace('\\', "/"));
+    let source = home.path().join(".local/share/agm/source");
+    git(&source, &["clone", "-q", &url, "repo"]);
+    agm(home.path())
+        .args(["source", "update", "--all"])
+        .assert()
+        .success();
+    (home, up)
+}
+
+/// Commit everything in the upstream repo.
+fn push(up: &Path) {
+    git(up, &["add", "-A"]);
+    git(up, &["commit", "-qm", "c"]);
+}
+
+#[test]
+fn source_update_lists_new_items_and_installs_them_only_on_request() {
+    let (home, up) = setup_repo();
+    let h = home.path();
+    assert_eq!(store_items(h, "skills"), ["one"]);
+    write(&up.join("two/SKILL.md"), "body");
+    write(&up.join("agents/helper.md"), "body");
+    write(&up.join("commands/ship.md"), "body");
+    push(&up);
+
+    for _ in 0..2 {
+        let run = agm(h).args(["source", "update"]).assert().success();
+        let out = String::from_utf8_lossy(&run.get_output().stdout).into_owned();
+        assert!(out.contains("3 new item(s), not installed"), "{out}");
+        for name in ["two", "helper", "ship"] {
+            assert!(out.contains(name), "{out}");
+        }
+        assert_eq!(store_items(h, "skills"), ["one"]);
+        assert_eq!(store_items(h, "agents"), [""; 0]);
+        assert_eq!(store_items(h, "commands"), [""; 0]);
+    }
+
+    let update_all = ["source", "update", "--all"];
+    agm(h).args(update_all).assert().success();
+    assert_eq!(store_items(h, "skills"), ["one", "two"]);
+    assert_eq!(store_items(h, "agents"), ["helper.md"]);
+    assert_eq!(store_items(h, "commands"), ["ship.md"]);
+}
+
+#[test]
+fn source_add_installs_agents_only_when_chosen() {
+    let home = setup();
+    let h = home.path();
+    write(&h.join("proj/sk/SKILL.md"), "body");
+    write(&h.join("proj/agents/helper.md"), "body");
+    let proj = h.join("proj");
+    // No terminal to choose in: nothing may be installed.
+    let run = agm(h).args(["source", "add"]).arg(&proj).assert().failure();
+    assert!(stderr(&run).contains("--all"), "{}", stderr(&run));
+    assert_eq!(store_items(h, "skills"), [""; 0]);
+    assert_eq!(store_items(h, "agents"), [""; 0]);
+}
+
 #[test]
 fn source_update_fails_when_a_pull_fails_but_tries_every_repo() {
     let home = setup();

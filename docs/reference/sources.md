@@ -64,8 +64,10 @@ installed.
 | `uninstall_agent` / `uninstall_command` | remove the link and add `agent:<name>` / `command:<name>` to the **Blocklist**. |
 | `unlink_skill` / `unlink_agent` / `unlink_command` | remove the link only — no **Blocklist** entry. Used by `delete_source` and `rename_source`, which are not user intent to keep an item out. |
 
-The **Blocklist** exists so that `agm source update`, which re-scans and installs newly appeared
-**Skill**s, does not resurrect something the user deliberately removed. An explicit install
+An **Item** is **New** when it belongs to a repo **Source**, is `NotInstalled`, and is not in the
+**Blocklist** (`ItemInfo::is_new`). Nothing installs a **New** **Item** by itself: it is listed until
+the user installs it or declines it. `decline_item` adds the **Blocklist** entry without touching any
+link; it does nothing when the name is installed. An explicit install
 clears the entry. Skills are stored under their bare name; agents and commands are prefixed
 (`agent:`, `command:`) so the kinds never shadow each other.
 
@@ -97,11 +99,10 @@ and `agm source list`, and at the end of `agm source update`.
 
 ## Update
 
-`update_all_with_progress` deduplicates repos by git root, `git pull`s each, then re-syncs links:
-newly appeared **Item**s are installed unless blocklisted, and broken links are pruned. Progress
-arrives as `UpdateProgress::RepoStart` / `RepoComplete` / `AllDone { total, updated, new_skills,
-new_agents, new_commands }`. Non-git sources (`local`, `agm_tools`) are skipped entirely
-(neither pulled nor re-synced).
+`update_all_with_progress` deduplicates repos by git root, `git pull`s each, then prunes broken
+links. It installs nothing: what a pull brings shows up as **New** in the next scan. Progress
+arrives as `UpdateProgress::RepoStart` / `RepoComplete` / `AllDone { total, updated }`. Non-git sources (`local`,
+`agm_tools`) are skipped entirely.
 
 ## Delete and rename
 

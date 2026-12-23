@@ -31,7 +31,7 @@ default handling.
 | `agm tool status` | no | Print the status table. |
 | `agm source` | TUI | Open the **Shell** on the **Source Manager** tab. See [tui.md](tui.md). |
 | `agm source add <source> [-n\|--name <name>] [--all]` | prompts | Add a **Source** from a URL, `user/repo` shorthand, or local path. |
-| `agm source update` | no | `git pull` every repo **Source**, then re-sync links. Every repo is tried; exits 1 if any pull failed. |
+| `agm source update [--all]` | no | `git pull` every repo **Source**, prune broken links, and list the **New** **Item**s without installing them. `--all` installs them. Every repo is tried; exits 1 if any pull failed. |
 | `agm source list` | no | List every **Source** with its **Item**s. |
 | `agm source del <target> [--yes]` | no | Delete a **Source** by directory name or repo URL. Content migrated from a **Tool** (`agm_tools/<tool key>`) may be the only copy, so it is refused without `--yes`. |
 | `agm source rename <old> <new>` | no | Rename a **Source** directory and relink its installed **Item**s. |
@@ -89,9 +89,11 @@ content. The **Tool Manager** unlinks with the same semantics (`linker::detach_c
    `source/local/<name>`. `-n/--name` overrides the derived directory name and is validated by
    `validate_source_name` (rejects empty, `.`, `..`, names containing `/` or `\`,
    and the reserved names `local` and `agm_tools` in any letter case).
-3. Discovered **Skill**s are offered for install: one skill installs directly, several show a
-   multi-select, `--all` installs everything without prompting. Any discovered **Agent**s and
-   **Command**s in the source are installed automatically without prompting.
+3. Every discovered **Skill**, **Agent** and **Command** is offered for install: a single
+   **Item** installs directly, several show a multi-select with everything ticked, `--all` installs
+   everything without prompting. **Item**s of a repo that are unticked go to the **Blocklist**, so
+   they are not listed as **New** later. Without a terminal, several **Item**s need `--all`;
+   otherwise the **Source** is added, nothing is installed and the command fails.
 
 Git progress is streamed line by line through `CloneProgress::GitLine`; git output is piped, not
 inherited, so it never corrupts the display.
@@ -100,7 +102,7 @@ inherited, so it never corrupts the display.
 
 Prunes broken links first, then prints one block per **Source**: its kind (`Repo` with URL,
 `Local`, or `Migrated` from a tool), and each **Skill**, **Agent** and **Command** with its
-**Install status** (preload chars are not displayed).
+**Install status**, or `new` (preload chars are not displayed).
 
 ## `agm tool status`
 

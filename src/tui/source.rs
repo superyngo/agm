@@ -21,7 +21,7 @@ use ratatui::{
 use crate::config::Config;
 use crate::editor;
 use crate::paths::{contract_tilde, expand_tilde};
-use crate::skills::{self, SkillInstallStatus, SourceGroup, SourceKind};
+use crate::skills::{self, ItemInfo, ItemKind, SkillInstallStatus, SourceGroup, SourceKind};
 
 // ---------------------------------------------------------------------------
 // Data model
@@ -273,22 +273,32 @@ impl App {
                         };
                         self.log.push(level, format!("{}: {}", name, message));
                     }
-                    TaskEvent::UpdateAllDone {
-                        total,
-                        updated,
-                        new_skills,
-                        new_agents,
-                        new_commands,
-                    } => {
+                    TaskEvent::UpdateAllDone { total, updated } => {
                         self.log.push(
                             super::log::LogLevel::Success,
-                            format!(
-                                "Update complete: {} repos, {} updated, {} new skills, {} new agents, {} new commands",
-                                total, updated, new_skills, new_agents, new_commands
-                            ),
+                            format!("Update complete: {} repos, {} updated", total, updated),
                         );
                         self.refresh();
-                        self.set_status("Update complete");
+                        let new: Vec<String> = self
+                            .groups
+                            .iter()
+                            .flat_map(|g| {
+                                g.new_items().map(move |(kind, i)| {
+                                    format!("New {} in {}: {}", kind.label(), g.name, i.name)
+                                })
+                            })
+                            .collect();
+                        if new.is_empty() {
+                            self.set_status("Update complete");
+                        } else {
+                            self.set_status(format!(
+                                "Update complete: {} new item(s) — l install, x skip",
+                                new.len()
+                            ));
+                        }
+                        for line in new {
+                            self.log.push(super::log::LogLevel::Info, line);
+                        }
                     }
                     TaskEvent::CloneLine { line, is_err } => {
                         let level = if is_err {
@@ -685,21 +695,12 @@ impl App {
     /// Install or uninstall one Item, whatever its category, and log/report the result.
     fn toggle_leaf(&mut self, category: Category, gi: usize, idx: usize) {
         use super::log::LogLevel;
-        let group = &self.groups[gi];
-        let (name, source_path, status) = match category {
-            Category::Skills => {
-                let i = &group.skills[idx];
-                (i.name.clone(), i.source_path.clone(), i.install_status)
-            }
-            Category::Agents => {
-                let i = &group.agents[idx];
-                (i.name.clone(), i.source_path.clone(), i.install_status)
-            }
-            Category::Commands => {
-                let i = &group.commands[idx];
-                (i.name.clone(), i.source_path.clone(), i.install_status)
-            }
-        };
+        let item = &self.groups[gi].items(category)[idx];
+        let (name, source_path, status) = (
+            item.name.clone(),
+            item.source_path.clone(),
+            item.install_status,
+        );
         // "" for skills keeps the historical wording of their status messages.
         let label = match category {
             Category::Skills => "",
@@ -762,12 +763,68 @@ impl App {
                 return;
             }
         };
-        let group = &mut self.groups[gi];
-        match category {
-            Category::Skills => group.skills[idx].install_status = new_status,
-            Category::Agents => group.agents[idx].install_status = new_status,
-            Category::Commands => group.commands[idx].install_status = new_status,
+        let item = &mut self.groups[gi].items_mut(category)[idx];
+        item.install_status = new_status;
+        item.is_new = false; // installed, or declined by the uninstall
+    }
+
+    /// Whether the row under the cursor is, or contains, a new Item.
+    fn new_at_cursor(&self) -> bool {
+        match self.current_row() {
+            Some(ListRow::SourceHeader {
+                category,
+                group_index,
+            }) => self.groups[*group_index].counts(*category).2 > 0,
+            row => row
+                .and_then(row_leaf_key)
+                .is_some_and(|(category, gi, i)| self.groups[gi].items(category)[i].is_new),
         }
+    }
+
+    /// `x`: stop offering new Items: the selected ones, the one under the cursor, or all of
+    /// the source under it.
+    fn skip_new(&mut self) {
+        self.commit_shift_range();
+        let mut keys: Vec<(Category, usize, usize)> = if self.selected.is_empty() {
+            match self.current_row() {
+                Some(ListRow::SourceHeader {
+                    category,
+                    group_index,
+                }) => (0..self.groups[*group_index].items(*category).len())
+                    .map(|i| (*category, *group_index, i))
+                    .collect(),
+                row => row.and_then(row_leaf_key).into_iter().collect(),
+            }
+        } else {
+            self.selected.iter().copied().collect()
+        };
+        keys.retain(|&(category, gi, i)| self.groups[gi].items(category)[i].is_new);
+        if keys.is_empty() {
+            self.set_status("Nothing new to skip here");
+            return;
+        }
+        keys.sort();
+        let count = keys.len();
+        for (category, gi, i) in keys {
+            let dir = match category {
+                Category::Skills => &self.skills_dir,
+                Category::Agents => &self.agents_dir,
+                Category::Commands => &self.commands_dir,
+            };
+            let item = &mut self.groups[gi].items_mut(category)[i];
+            if let Err(e) = skills::decline_item(category.kind(), &item.name, dir) {
+                self.log
+                    .push(super::log::LogLevel::Error, format!("Skip error: {e}"));
+                self.set_status(format!("Error: {e}"));
+                return;
+            }
+            item.is_new = false;
+        }
+        self.selected.clear();
+        self.select_anchor = None;
+        self.set_status(format!(
+            "Skipped {count} new item(s); l still installs them"
+        ));
     }
 
     /// True (with a status message) while a background git task is running, so
@@ -930,12 +987,12 @@ impl App {
         group_index: usize,
         item_index: usize,
     ) -> Option<SkillInstallStatus> {
-        let group = self.groups.get(group_index)?;
-        match category {
-            Category::Skills => group.skills.get(item_index).map(|s| s.install_status),
-            Category::Agents => group.agents.get(item_index).map(|a| a.install_status),
-            Category::Commands => group.commands.get(item_index).map(|c| c.install_status),
-        }
+        let item = self
+            .groups
+            .get(group_index)?
+            .items(category)
+            .get(item_index)?;
+        Some(item.install_status)
     }
 
     fn execute_bulk_selection(&mut self, install: bool) {
@@ -1203,8 +1260,8 @@ impl App {
         let duplicate_named = skills::duplicate_name_count(
             self.groups
                 .iter()
-                .flat_map(|g| g.entries(category))
-                .map(|(name, _, _)| name.to_string()),
+                .flat_map(|g| g.items(category))
+                .map(|i| i.name.clone()),
         );
         if duplicate_named > 0 {
             lines.push(Line::from(vec![
@@ -1226,7 +1283,7 @@ impl App {
         )));
 
         for group in &self.groups {
-            let (item_installed, item_total) = group.counts(category);
+            let (item_installed, item_total, _) = group.counts(category);
             if item_total == 0 {
                 continue;
             }
@@ -1270,11 +1327,11 @@ impl App {
 
         // Total preload chars for this category (installed vs not-installed).
         let (mut installed_chars, mut uninstalled_chars) = (0usize, 0usize);
-        for (_, status, chars) in self.groups.iter().flat_map(|g| g.entries(category)) {
-            if status == SkillInstallStatus::Installed {
-                installed_chars += chars;
+        for item in self.groups.iter().flat_map(|g| g.items(category)) {
+            if item.install_status == SkillInstallStatus::Installed {
+                installed_chars += item.preload_chars;
             } else {
-                uninstalled_chars += chars;
+                uninstalled_chars += item.preload_chars;
             }
         }
 
@@ -2061,6 +2118,7 @@ impl App {
                 self.start_bulk_selection();
             }
             KeyCode::Char('l') => self.install_toggle_at_cursor(),
+            KeyCode::Char('x') => self.skip_new(),
             KeyCode::F(5) if self.busy() => {}
             KeyCode::F(5) => {
                 self.refresh();
@@ -2293,16 +2351,19 @@ fn status_label(status: &SkillInstallStatus) -> &'static str {
 }
 
 fn render_item_line(
-    name: &str,
-    status: &SkillInstallStatus,
+    item: &ItemInfo,
     is_cursor: bool,
     is_selected: bool,
     prefix_char: &str,
     match_indices: Option<&[usize]>,
 ) -> Line<'static> {
+    let (name, status) = (item.name.as_str(), &item.install_status);
     let icon = status_icon(status);
-    let color = status_color(status);
-    let label = status_label(status);
+    let (color, label) = if item.is_new {
+        (Color::Cyan, "new")
+    } else {
+        (status_color(status), status_label(status))
+    };
 
     // The 8-char gutter shows the cursor caret and/or a selection marker.
     let marker = if is_selected { "●" } else { " " };
@@ -2441,51 +2502,52 @@ impl Category {
             Category::Commands => "💬 Commands",
         }
     }
+
+    fn kind(self) -> ItemKind {
+        match self {
+            Category::Skills => ItemKind::Skill,
+            Category::Agents => ItemKind::Agent,
+            Category::Commands => ItemKind::Command,
+        }
+    }
 }
 
 impl SourceGroup {
-    /// (name, install status, preload chars) of every Item of one category.
-    fn entries(&self, category: Category) -> Vec<(&str, SkillInstallStatus, usize)> {
+    /// Every Item of one category.
+    fn items(&self, category: Category) -> &[ItemInfo] {
         match category {
-            Category::Skills => self
-                .skills
-                .iter()
-                .map(|i| (i.name.as_str(), i.install_status, i.preload_chars))
-                .collect(),
-            Category::Agents => self
-                .agents
-                .iter()
-                .map(|i| (i.name.as_str(), i.install_status, i.preload_chars))
-                .collect(),
-            Category::Commands => self
-                .commands
-                .iter()
-                .map(|i| (i.name.as_str(), i.install_status, i.preload_chars))
-                .collect(),
+            Category::Skills => &self.skills,
+            Category::Agents => &self.agents,
+            Category::Commands => &self.commands,
         }
     }
 
-    /// (installed, total) Items of one category in this source.
-    fn counts(&self, category: Category) -> (usize, usize) {
-        let statuses: Vec<SkillInstallStatus> = match category {
-            Category::Skills => self.skills.iter().map(|i| i.install_status).collect(),
-            Category::Agents => self.agents.iter().map(|i| i.install_status).collect(),
-            Category::Commands => self.commands.iter().map(|i| i.install_status).collect(),
-        };
-        let installed = statuses
-            .iter()
-            .filter(|s| **s == SkillInstallStatus::Installed)
-            .count();
-        (installed, statuses.len())
+    fn items_mut(&mut self, category: Category) -> &mut [ItemInfo] {
+        match category {
+            Category::Skills => &mut self.skills,
+            Category::Agents => &mut self.agents,
+            Category::Commands => &mut self.commands,
+        }
     }
 
-    /// Name and install status of one Item.
-    fn leaf(&self, category: Category, idx: usize) -> (&str, SkillInstallStatus) {
-        match category {
-            Category::Skills => (&self.skills[idx].name, self.skills[idx].install_status),
-            Category::Agents => (&self.agents[idx].name, self.agents[idx].install_status),
-            Category::Commands => (&self.commands[idx].name, self.commands[idx].install_status),
-        }
+    /// (installed, total, new) Items of one category in this source.
+    fn counts(&self, category: Category) -> (usize, usize, usize) {
+        let items = self.items(category);
+        let count = |f: fn(&&ItemInfo) -> bool| items.iter().filter(f).count();
+        (
+            count(|i| i.install_status == SkillInstallStatus::Installed),
+            items.len(),
+            count(|i| i.is_new),
+        )
+    }
+}
+
+/// `[installed/total]`, plus the number of new Items when there are any.
+fn count_label((installed, total, new): (usize, usize, usize)) -> String {
+    if new > 0 {
+        format!("[{installed}/{total}] {new} new")
+    } else {
+        format!("[{installed}/{total}]")
     }
 }
 
@@ -2494,12 +2556,12 @@ fn render_row_line(app: &App, row: &ListRow, is_cursor: bool) -> Line<'static> {
     match row {
         ListRow::CategoryHeader { category } => {
             let category = *category;
-            let (installed, total) = app
+            let counts = app
                 .groups
                 .iter()
                 .map(|g| g.counts(category))
-                .fold((0, 0), |a, b| (a.0 + b.0, a.1 + b.1));
-            let label = format!("{} [{installed}/{total}]", category.heading());
+                .fold((0, 0, 0), |a, b| (a.0 + b.0, a.1 + b.1, a.2 + b.2));
+            let label = format!("{} {}", category.heading(), count_label(counts));
             let expanded = app.expanded_categories.contains(&category);
             let disabled = app.config.agm.is_disabled(category.feature_key());
             let arrow = if expanded { "▼" } else { "▶" };
@@ -2529,7 +2591,6 @@ fn render_row_line(app: &App, row: &ListRow, is_cursor: bool) -> Line<'static> {
             group_index,
         } => {
             let group = &app.groups[*group_index];
-            let (installed, total) = group.counts(*category);
             let expanded = match category {
                 Category::Skills => app.expanded_skills_sources.contains(group_index),
                 Category::Agents => app.expanded_agents_sources.contains(group_index),
@@ -2537,10 +2598,11 @@ fn render_row_line(app: &App, row: &ListRow, is_cursor: bool) -> Line<'static> {
             };
             let arrow = if expanded { "▼" } else { "▶" };
             let text = format!(
-                "  {arrow} {} {} ({})  [{installed}/{total}]",
+                "  {arrow} {} {} ({})  {}",
                 kind_icon(&group.kind),
                 group.name,
-                kind_label(&group.kind)
+                kind_label(&group.kind),
+                count_label(group.counts(*category))
             );
             let style = if is_cursor {
                 Style::default()
@@ -2558,7 +2620,8 @@ fn render_row_line(app: &App, row: &ListRow, is_cursor: bool) -> Line<'static> {
             let Some((category, gi, idx)) = row_leaf_key(row) else {
                 return Line::default();
             };
-            let (name, status) = app.groups[gi].leaf(category, idx);
+            let item = &app.groups[gi].items(category)[idx];
+            let name = item.name.as_str();
             let disabled = app.config.agm.is_disabled(category.feature_key());
             let indices = if app.filtered_rows.is_some() && !app.search_query.text().is_empty() {
                 app.matcher
@@ -2568,14 +2631,7 @@ fn render_row_line(app: &App, row: &ListRow, is_cursor: bool) -> Line<'static> {
                 None
             };
             let is_selected = app.is_effectively_selected(&(category, gi, idx));
-            let line = render_item_line(
-                name,
-                &status,
-                is_cursor,
-                is_selected,
-                ">",
-                indices.as_deref(),
-            );
+            let line = render_item_line(item, is_cursor, is_selected, ">", indices.as_deref());
             if disabled && !is_cursor {
                 line.style(Style::default().fg(Color::DarkGray))
             } else {
@@ -2626,8 +2682,12 @@ fn render_list(app: &App, frame: &mut Frame, area: Rect) {
 
 use super::style::{hint_key, hint_text};
 
-fn build_source_hints(row: Option<&ListRow>) -> Line<'static> {
+/// `new_here`: `x` would skip something on this row.
+fn build_source_hints(row: Option<&ListRow>, new_here: bool) -> Line<'static> {
     let mut spans = Vec::new();
+    if new_here {
+        spans.extend([hint_key("x"), hint_text(" skip new  ")]);
+    }
     match row {
         Some(ListRow::CategoryHeader { .. }) => {
             spans.extend([hint_key("␣/⏎"), hint_text(" toggle  ")]);
@@ -2848,7 +2908,7 @@ fn render_footer(app: &App, frame: &mut Frame, area: Rect) {
         )));
         frame.render_widget(p, inner);
     } else {
-        let mut hints = build_source_hints(app.current_row());
+        let mut hints = build_source_hints(app.current_row(), app.new_at_cursor());
         hints.spans.push(hint_key("Tab"));
         hints.spans.push(hint_text(" tool  "));
 
@@ -2991,6 +3051,44 @@ mod tests {
         assert_eq!(app.source_dir, tmp.path().join("new/source"));
         assert_eq!(app.groups.len(), 1);
         assert!(app.background_task.is_none(), "no pull on a path change");
+    }
+
+    #[test]
+    fn new_items_are_listed_until_installed_or_skipped() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo = tmp.path().join("a/source/repo");
+        for name in ["one", "two"] {
+            std::fs::create_dir_all(repo.join(name)).unwrap();
+            std::fs::write(repo.join(name).join("SKILL.md"), "body").unwrap();
+        }
+        std::fs::create_dir_all(repo.join("agents")).unwrap();
+        std::fs::write(repo.join("agents/helper.md"), "body").unwrap();
+        let mut app = app_at(tmp.path(), "a");
+        app.refresh();
+        app.expand_all();
+        let new = |app: &App| -> Vec<String> {
+            let items = app.groups.iter().flat_map(|g| g.new_items());
+            items.map(|(_, i)| i.name.clone()).collect()
+        };
+        assert_eq!(new(&app), ["one", "two", "helper"]);
+
+        // Rows: Skills, repo, one, two, Agents, repo, helper.
+        app.cursor = 2;
+        assert!(app.new_at_cursor());
+        app.install_toggle_at_cursor();
+        assert_eq!(new(&app), ["two", "helper"]);
+        app.skip_new();
+        assert_eq!(new(&app), ["two", "helper"], "an installed item is not new");
+        app.cursor = 3;
+        app.skip_new();
+        app.cursor = 5;
+        app.skip_new();
+        assert!(!app.new_at_cursor());
+
+        app.refresh();
+        assert_eq!(new(&app), [""; 0], "the choice survives a rescan");
+        let one = tmp.path().join("a/skills/one");
+        assert!(one.join("SKILL.md").exists(), "skipping uninstalls nothing");
     }
 
     #[test]

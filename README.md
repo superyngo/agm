@@ -164,7 +164,7 @@ Both screens share the same global keys:
 | `Esc` | Close popup / clear status (one layer) — does NOT quit |
 | `q` / `Ctrl+C` | Quit |
 
-In the **Source Manager**, additional keys: `s` toggle-select, `Shift+↑/↓` range-select, `Ctrl+A` select-all-in-source, `l` install/uninstall (batch when items are selected), `e` edit (`SKILL.md` or agent/command file), `d` delete source, `a` add, `r` rename, `u` update, `F5` refresh, `/` fuzzy search. Selection is preserved across refresh/add/delete/rename.
+In the **Source Manager**, additional keys: `s` toggle-select, `Shift+↑/↓` range-select, `Ctrl+A` select-all-in-source, `l` install/uninstall (batch when items are selected), `x` skip new items, `e` edit (`SKILL.md` or agent/command file), `d` delete source, `a` add, `r` rename, `u` update, `F5` refresh, `/` fuzzy search. Selection is preserved across refresh/add/delete/rename.
 
 In the **Tool Manager**, additional keys: `e` edit file or path, `l` toggle link / feature.
 
@@ -179,7 +179,7 @@ In the **Tool Manager**, additional keys: `e` edit file or path, `l` toggle link
 
 - `agm source` - Open interactive TUI to manage skills, agents & commands. In the item list, press `s` to toggle-select an item, `Shift+↑/↓` to range-select, then `l` to install/uninstall all selected items at once; `Esc` clears the selection.
 - `agm source add <source>` - Add a source repo by URL, `user/repo` shorthand, or local path
-- `agm source update` - Update all source repos
+- `agm source update` - Update all source repos and list new items (`--all` installs them)
 - `agm source list` - List all sources with skills & agents
 - `agm source del <name|url>` - Delete a source (add `--yes` for content migrated from a tool, `agm_tools/<tool>`)
 - `agm source rename <old> <new>` - Rename a source folder and relink installed items

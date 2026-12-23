@@ -56,12 +56,16 @@ enum SourceAction {
         /// Override target directory name
         #[arg(short = 'n', long)]
         name: Option<String>,
-        /// Install all skills without prompting
+        /// Install every skill, agent and command without prompting
         #[arg(long)]
         all: bool,
     },
-    /// Update all source repos (git pull)
-    Update,
+    /// Update all source repos (git pull) and list new items
+    Update {
+        /// Install every new item instead of only listing it
+        #[arg(long)]
+        all: bool,
+    },
     /// List all skills/agents grouped by source
     List,
     /// Delete a source by folder name or repo URL
@@ -75,28 +79,40 @@ enum SourceAction {
     Rename { old: String, new: String },
 }
 
-/// If there is only 1 skill, return it directly. If multiple and `all` is true, return all.
-/// Otherwise show a MultiSelect dialog and return the selected skills.
-fn select_skills_to_install(
-    skills: &[(String, PathBuf)],
+type FoundItem = (skills::ItemKind, String, PathBuf);
+
+/// Split `items` into (install, decline). One item, or `all`, installs without asking;
+/// otherwise a MultiSelect dialog decides.
+fn select_items(
+    items: Vec<FoundItem>,
     all: bool,
-) -> anyhow::Result<Vec<(String, PathBuf)>> {
-    if skills.len() <= 1 || all {
-        return Ok(skills.to_vec());
+) -> anyhow::Result<(Vec<FoundItem>, Vec<FoundItem>)> {
+    use anyhow::Context;
+
+    if items.len() <= 1 || all {
+        return Ok((items, Vec::new()));
     }
 
     use dialoguer::{theme::ColorfulTheme, MultiSelect};
 
-    let labels: Vec<&str> = skills.iter().map(|(name, _)| name.as_str()).collect();
-    let defaults: Vec<bool> = vec![true; skills.len()];
-
+    let labels: Vec<String> = items
+        .iter()
+        .map(|(kind, name, _)| format!("{:<8}{}", kind.label(), name))
+        .collect();
     let selected = MultiSelect::with_theme(&ColorfulTheme::default())
-        .with_prompt(format!("Select skills to install ({} found)", skills.len()))
+        .with_prompt(format!("Select items to install ({} found)", items.len()))
         .items(&labels)
-        .defaults(&defaults)
-        .interact()?;
+        .defaults(&vec![true; items.len()])
+        .interact()
+        .context(
+            "The source was added but nothing was installed. \
+             Choose its items in `agm source`, or use --all to install every item",
+        )?;
 
-    Ok(selected.into_iter().map(|i| skills[i].clone()).collect())
+    let mut index = 0..;
+    Ok(items
+        .into_iter()
+        .partition(|_| index.next().is_some_and(|i| selected.contains(&i))))
 }
 
 fn print_clone_progress(evt: &skills::CloneProgress) {
@@ -407,45 +423,6 @@ fn unlink_all(config: &config::Config) -> anyhow::Result<()> {
     for_each_installed_tool(config, "Unlinking ", |_, tool| unlink_tool(config, tool))
 }
 
-/// Install every agent and command found under `root`; returns (agents, commands) installed.
-fn install_agents_and_commands(
-    root: &std::path::Path,
-    agents_dir: &std::path::Path,
-    commands_dir: &std::path::Path,
-) -> (usize, usize) {
-    let mut agents = 0;
-    for (n, p) in &skills::scan_agents(root) {
-        match skills::install_agent(n, p, agents_dir) {
-            Ok(()) => {
-                println!(
-                    "  {} agent {} → {}",
-                    " ok ".green(),
-                    n,
-                    paths::contract_tilde(p)
-                );
-                agents += 1;
-            }
-            Err(e) => println!("  {} agent {}: {}", "warn".yellow(), n, e),
-        }
-    }
-    let mut commands = 0;
-    for (n, p) in &skills::scan_commands(root) {
-        match skills::install_command(n, p, commands_dir) {
-            Ok(()) => {
-                println!(
-                    "  {} command {} → {}",
-                    " ok ".green(),
-                    n,
-                    paths::contract_tilde(p)
-                );
-                commands += 1;
-            }
-            Err(e) => println!("  {} command {}: {}", "warn".yellow(), n, e),
-        }
-    }
-    (agents, commands)
-}
-
 fn source_add(
     source: &str,
     name: Option<&str>,
@@ -455,63 +432,79 @@ fn source_add(
     agents_dir: &std::path::Path,
     commands_dir: &std::path::Path,
 ) -> anyhow::Result<()> {
+    use skills::ItemKind;
+
     let normalized = skills::normalize_git_source(source);
-    if skills::is_url(&normalized) {
-        let (repo_path, found_skills) =
-            skills::clone_or_pull(&normalized, source_dir, name, |evt| {
-                print_clone_progress(&evt)
-            })?;
-        let to_install = select_skills_to_install(&found_skills, all)?;
-        let mut count = 0;
-        for (n, p) in &to_install {
-            match skills::install_skill(n, p, skills_dir) {
-                Ok(()) => {
-                    println!("  {} {} → {}", " ok ".green(), n, paths::contract_tilde(p));
-                    count += 1;
-                }
-                Err(e) => println!("  {} {}: {}", "warn".yellow(), n, e),
-            }
-        }
-        let (agent_count, command_count) =
-            install_agents_and_commands(&repo_path, agents_dir, commands_dir);
-        println!(
-            "\n{} skill(s), {} agent(s), {} command(s) installed from {}.",
-            count,
-            agent_count,
-            command_count,
-            paths::contract_tilde(&repo_path)
-        );
+    let is_url = skills::is_url(&normalized);
+    let (dest, found_skills) = if is_url {
+        skills::clone_or_pull(&normalized, source_dir, name, |evt| {
+            print_clone_progress(&evt)
+        })?
     } else {
         let source_path = paths::expand_tilde(source);
-        println!(
-            "Adding skills from {}...",
-            paths::contract_tilde(&source_path)
-        );
-        let (dest, found_skills) = skills::add_local_copy(&source_path, source_dir, name, |evt| {
+        println!("Adding {}...", paths::contract_tilde(&source_path));
+        skills::add_local_copy(&source_path, source_dir, name, |evt| {
             print_clone_progress(&evt)
-        })?;
-        let to_install = select_skills_to_install(&found_skills, all)?;
-        let mut count = 0;
-        for (n, p) in &to_install {
-            match skills::install_skill(n, p, skills_dir) {
-                Ok(()) => {
-                    println!("  {} {} → {}", " ok ".green(), n, paths::contract_tilde(p));
-                    count += 1;
-                }
-                Err(e) => println!("  {} {}: {}", "warn".yellow(), n, e),
-            }
+        })?
+    };
+
+    let of =
+        |kind, found: Vec<(String, PathBuf)>| found.into_iter().map(move |(n, p)| (kind, n, p));
+    let items = of(ItemKind::Skill, found_skills)
+        .chain(of(ItemKind::Agent, skills::scan_agents(&dest)))
+        .chain(of(ItemKind::Command, skills::scan_commands(&dest)))
+        .collect();
+    let dir_of = |kind| match kind {
+        ItemKind::Skill => skills_dir,
+        ItemKind::Agent => agents_dir,
+        ItemKind::Command => commands_dir,
+    };
+    let (chosen, declined) = select_items(items, all)?;
+    let mut counts = [0usize; 3];
+    for (kind, name, path) in &chosen {
+        if install_and_report(*kind, name, path, dir_of(*kind)) {
+            counts[*kind as usize] += 1;
         }
-        let (agent_count, command_count) =
-            install_agents_and_commands(&dest, agents_dir, commands_dir);
-        println!(
-            "\n{} skill(s), {} agent(s), {} command(s) installed from {}.",
-            count,
-            agent_count,
-            command_count,
-            paths::contract_tilde(&dest)
-        );
     }
+    // Only repo items are ever listed as new, so only those need to be declined.
+    if is_url {
+        for (kind, name, _) in &declined {
+            skills::decline_item(*kind, name, dir_of(*kind))?;
+        }
+    }
+    println!(
+        "\n{} skill(s), {} agent(s), {} command(s) installed from {}.",
+        counts[0],
+        counts[1],
+        counts[2],
+        paths::contract_tilde(&dest)
+    );
     Ok(())
+}
+
+/// Install one item and print the result. Returns whether it is installed.
+fn install_and_report(
+    kind: skills::ItemKind,
+    name: &str,
+    path: &std::path::Path,
+    dir: &std::path::Path,
+) -> bool {
+    match skills::install_item(kind, name, path, dir) {
+        Ok(()) => {
+            println!(
+                "  {} {} {} → {}",
+                " ok ".green(),
+                kind.label(),
+                name,
+                paths::contract_tilde(path)
+            );
+            true
+        }
+        Err(e) => {
+            println!("  {} {} {}: {}", "warn".yellow(), kind.label(), name, e);
+            false
+        }
+    }
 }
 
 fn source_update(
@@ -519,6 +512,7 @@ fn source_update(
     agents_dir: &std::path::Path,
     commands_dir: &std::path::Path,
     source_dir: &std::path::Path,
+    install_new: bool,
 ) -> anyhow::Result<()> {
     use skills::UpdateProgress::*;
     let (mut failed, mut all) = (0, 0);
@@ -541,21 +535,41 @@ fn source_update(
                 };
                 println!("  {} {}: {}", tag, name, message);
             }
-            AllDone {
-                total,
-                updated,
-                new_skills,
-                new_agents,
-                new_commands,
-            } => {
+            AllDone { total, updated } => {
                 (failed, all) = (total - updated, total);
-                println!(
-                    "\nUpdated {}/{}; {} new skill(s), {} new agent(s), {} new command(s).",
-                    updated, total, new_skills, new_agents, new_commands
-                );
+                println!("\nUpdated {}/{}.", updated, total);
             }
         },
     );
+
+    let groups = skills::scan_all_sources(source_dir, skills_dir, agents_dir, commands_dir);
+    let new: Vec<_> = groups
+        .iter()
+        .flat_map(|g| g.new_items().map(move |(kind, i)| (g, kind, i)))
+        .collect();
+    if !new.is_empty() && install_new {
+        println!("Installing {} new item(s):", new.len());
+        for (_, kind, item) in &new {
+            let dir = match kind {
+                skills::ItemKind::Skill => skills_dir,
+                skills::ItemKind::Agent => agents_dir,
+                skills::ItemKind::Command => commands_dir,
+            };
+            install_and_report(*kind, &item.name, &item.source_path, dir);
+        }
+    } else if !new.is_empty() {
+        println!("{} new item(s), not installed:", new.len());
+        for (group, kind, item) in &new {
+            println!(
+                "  {} {:<8}{} ({})",
+                "new".cyan(),
+                kind.label(),
+                item.name,
+                group.name
+            );
+        }
+        println!("Choose them in `agm source`, or install all with `agm source update --all`.");
+    }
     if failed > 0 {
         anyhow::bail!("{} of {} source(s) failed to update", failed, all);
     }
@@ -610,43 +624,25 @@ fn source_list(
         };
         println!("{} {} ({})", icon, group.name.bold(), detail);
 
-        let sections: [(&str, Vec<(&str, skills::SkillInstallStatus)>); 3] = [
-            (
-                "Skills:",
-                group
-                    .skills
-                    .iter()
-                    .map(|i| (i.name.as_str(), i.install_status))
-                    .collect(),
-            ),
-            (
-                "Agents:",
-                group
-                    .agents
-                    .iter()
-                    .map(|i| (i.name.as_str(), i.install_status))
-                    .collect(),
-            ),
-            (
-                "Commands:",
-                group
-                    .commands
-                    .iter()
-                    .map(|i| (i.name.as_str(), i.install_status))
-                    .collect(),
-            ),
+        let sections = [
+            ("Skills:", &group.skills),
+            ("Agents:", &group.agents),
+            ("Commands:", &group.commands),
         ];
         for (idx, (heading, items)) in sections.iter().enumerate() {
             if items.is_empty() {
                 continue;
             }
             println!("  {}", heading.dimmed());
-            for (name, status) in items {
+            for item in items.iter() {
                 totals[idx].0 += 1;
-                let (indicator, status_text) = match status {
+                let (indicator, status_text) = match item.install_status {
                     skills::SkillInstallStatus::Installed => {
                         totals[idx].1 += 1;
                         ("✓".green().to_string(), "installed".green().to_string())
+                    }
+                    skills::SkillInstallStatus::NotInstalled if item.is_new => {
+                        ("✗".cyan().to_string(), "new".cyan().to_string())
                     }
                     skills::SkillInstallStatus::NotInstalled => (
                         "✗".dimmed().to_string(),
@@ -656,7 +652,7 @@ fn source_list(
                         ("⚡".yellow().to_string(), "conflict".yellow().to_string())
                     }
                 };
-                println!("   {} {:<24} {}", indicator, name, status_text);
+                println!("   {} {:<24} {}", indicator, item.name, status_text);
             }
         }
         println!();
@@ -805,8 +801,8 @@ fn main() -> anyhow::Result<()> {
                     &agents_dir,
                     &commands_dir,
                 ),
-                Some(SourceAction::Update) => {
-                    source_update(&skills_dir, &agents_dir, &commands_dir, &source_dir)
+                Some(SourceAction::Update { all }) => {
+                    source_update(&skills_dir, &agents_dir, &commands_dir, &source_dir, all)
                 }
                 Some(SourceAction::List) => {
                     source_list(&skills_dir, &agents_dir, &commands_dir, &source_dir)

@@ -13,13 +13,7 @@ pub enum TaskEvent {
         message: String,
     },
     /// All updates finished
-    UpdateAllDone {
-        total: usize,
-        updated: usize,
-        new_skills: usize,
-        new_agents: usize,
-        new_commands: usize,
-    },
+    UpdateAllDone { total: usize, updated: usize },
     /// A line of git/clone progress while adding a source.
     CloneLine { line: String, is_err: bool },
     /// Adding a source finished. Counts are items *found* (not installed).
@@ -109,19 +103,9 @@ pub fn spawn_update(
                         success,
                         message,
                     },
-                    crate::skills::UpdateProgress::AllDone {
-                        total,
-                        updated,
-                        new_skills,
-                        new_agents,
-                        new_commands,
-                    } => TaskEvent::UpdateAllDone {
-                        total,
-                        updated,
-                        new_skills,
-                        new_agents,
-                        new_commands,
-                    },
+                    crate::skills::UpdateProgress::AllDone { total, updated } => {
+                        TaskEvent::UpdateAllDone { total, updated }
+                    }
                 };
                 let _ = tx.send(event);
             },
@@ -238,9 +222,6 @@ mod tests {
         tx.send(TaskEvent::UpdateAllDone {
             total: 5,
             updated: 3,
-            new_skills: 2,
-            new_agents: 1,
-            new_commands: 0,
         })
         .unwrap();
 

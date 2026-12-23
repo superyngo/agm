@@ -16,31 +16,33 @@ pub enum SkillInstallStatus {
     Conflict,
 }
 
-/// Full info about a single skill
+/// Full info about one Item of any kind
 #[derive(Debug, Clone)]
-pub struct SkillInfo {
+pub struct ItemInfo {
     pub name: String,
     pub source_path: PathBuf,
     pub install_status: SkillInstallStatus,
+    /// From a repo, not installed, and not declined by the user: waiting for a choice.
+    pub is_new: bool,
     pub preload_chars: usize,
 }
 
-/// Full info about a single agent (.md file)
-#[derive(Debug, Clone)]
-pub struct AgentInfo {
-    pub name: String,
-    pub source_path: PathBuf,
-    pub install_status: SkillInstallStatus,
-    pub preload_chars: usize,
+/// The three kinds of Item
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ItemKind {
+    Skill,
+    Agent,
+    Command,
 }
 
-/// Full info about a single command (.md file in commands/ folder)
-#[derive(Debug, Clone)]
-pub struct CommandInfo {
-    pub name: String,
-    pub source_path: PathBuf,
-    pub install_status: SkillInstallStatus,
-    pub preload_chars: usize,
+impl ItemKind {
+    pub fn label(self) -> &'static str {
+        match self {
+            ItemKind::Skill => "skill",
+            ItemKind::Agent => "agent",
+            ItemKind::Command => "command",
+        }
+    }
 }
 
 /// What kind of source this is
@@ -86,9 +88,22 @@ pub struct SourceGroup {
     pub name: String,
     pub kind: SourceKind,
     pub path: PathBuf,
-    pub skills: Vec<SkillInfo>,
-    pub agents: Vec<AgentInfo>,
-    pub commands: Vec<CommandInfo>,
+    pub skills: Vec<ItemInfo>,
+    pub agents: Vec<ItemInfo>,
+    pub commands: Vec<ItemInfo>,
+}
+
+impl SourceGroup {
+    /// Every Item that waits for the user's choice.
+    pub fn new_items(&self) -> impl Iterator<Item = (ItemKind, &ItemInfo)> {
+        let skills = self.skills.iter().map(|i| (ItemKind::Skill, i));
+        let agents = self.agents.iter().map(|i| (ItemKind::Agent, i));
+        let commands = self.commands.iter().map(|i| (ItemKind::Command, i));
+        skills
+            .chain(agents)
+            .chain(commands)
+            .filter(|(_, i)| i.is_new)
+    }
 }
 
 /// Progress report from update_all_with_progress
@@ -105,9 +120,6 @@ pub enum UpdateProgress {
     AllDone {
         total: usize,
         updated: usize,
-        new_skills: usize,
-        new_agents: usize,
-        new_commands: usize,
     },
 }
 
@@ -221,10 +233,37 @@ pub fn install_skill(name: &str, source_path: &Path, skills_dir: &Path) -> anyho
 
 /// Uninstall a single skill by removing its symlink from the agm skills directory.
 /// No-op if the skill is not installed. Source directory is NOT deleted.
-/// Records the name in the uninstalled blocklist so updates don't re-install it.
+/// Records the name in the uninstalled blocklist so it is not offered as new again.
 pub fn uninstall_skill(name: &str, skills_dir: &Path) -> anyhow::Result<()> {
     unlink_skill(name, skills_dir)?;
     blocklist_add(skills_dir, name)
+}
+
+/// Install one Item of any kind. `dir` is the central directory of that kind.
+pub fn install_item(
+    kind: ItemKind,
+    name: &str,
+    source_path: &Path,
+    dir: &Path,
+) -> anyhow::Result<()> {
+    match kind {
+        ItemKind::Skill => install_skill(name, source_path, dir),
+        ItemKind::Agent => install_agent(name, source_path, dir),
+        ItemKind::Command => install_command(name, source_path, dir),
+    }
+}
+
+/// Record that the user does not want an Item that is not installed, so it is no longer
+/// listed as new. No-op when something is installed under that name.
+pub fn decline_item(kind: ItemKind, name: &str, dir: &Path) -> anyhow::Result<()> {
+    let link = match kind {
+        ItemKind::Skill => dir.join(name),
+        ItemKind::Agent | ItemKind::Command => dir.join(format!("{}.md", name)),
+    };
+    if link.symlink_metadata().is_ok() {
+        return Ok(());
+    }
+    blocklist_add(dir, &blocklist_key(kind, name))
 }
 
 /// Remove a skill's symlink without recording user intent (no blocklist entry).
@@ -253,7 +292,7 @@ pub fn install_command(name: &str, source_path: &Path, commands_dir: &Path) -> a
 /// Uninstall a single agent by removing its symlink from the agm agents directory.
 pub fn uninstall_agent(name: &str, agents_dir: &Path) -> anyhow::Result<()> {
     unlink_md_item(name, agents_dir)?;
-    blocklist_add(agents_dir, &blocklist_key(BlockKind::Agent, name))
+    blocklist_add(agents_dir, &blocklist_key(ItemKind::Agent, name))
 }
 
 /// Remove a agent's symlink without recording user intent (no blocklist entry).
@@ -264,7 +303,7 @@ pub fn unlink_agent(name: &str, agents_dir: &Path) -> anyhow::Result<()> {
 /// Uninstall a single command by removing its symlink from the agm commands directory.
 pub fn uninstall_command(name: &str, commands_dir: &Path) -> anyhow::Result<()> {
     unlink_md_item(name, commands_dir)?;
-    blocklist_add(commands_dir, &blocklist_key(BlockKind::Command, name))
+    blocklist_add(commands_dir, &blocklist_key(ItemKind::Command, name))
 }
 
 /// Remove a command's symlink without recording user intent (no blocklist entry).
@@ -367,8 +406,8 @@ fn install_md_item(
     platform::link_file(source_path, &link_path)
         .with_context(|| format!("Failed to install {}: {}", kind.label(), name))?;
     let block = match kind {
-        FileItemKind::Agent => BlockKind::Agent,
-        FileItemKind::Command => BlockKind::Command,
+        FileItemKind::Agent => ItemKind::Agent,
+        FileItemKind::Command => ItemKind::Command,
     };
     blocklist_remove(dir, &blocklist_key(block, name))?;
     Ok(())
@@ -441,18 +480,13 @@ pub fn blocklist_read(skills_dir: &Path) -> std::collections::HashSet<String> {
     }
 }
 
-/// Kind of item a blocklist entry refers to. Skills keep bare names (file format
-/// unchanged); agents and commands are prefixed so they never shadow each other.
-#[derive(Clone, Copy)]
-enum BlockKind {
-    Agent,
-    Command,
-}
-
-fn blocklist_key(kind: BlockKind, name: &str) -> String {
+/// Blocklist entry of an Item. Skills keep bare names (file format unchanged);
+/// agents and commands are prefixed so they never shadow each other.
+fn blocklist_key(kind: ItemKind, name: &str) -> String {
     match kind {
-        BlockKind::Agent => format!("agent:{}", name),
-        BlockKind::Command => format!("command:{}", name),
+        ItemKind::Skill => name.to_string(),
+        ItemKind::Agent => format!("agent:{}", name),
+        ItemKind::Command => format!("command:{}", name),
     }
 }
 
@@ -485,23 +519,6 @@ fn blocklist_remove(dir: &Path, key: &str) -> anyhow::Result<()> {
         blocklist_write(dir, set)?;
     }
     Ok(())
-}
-
-/// Check the install status of an agent by examining the agm agents directory.
-fn check_agent_install_status(
-    name: &str,
-    source_path: &Path,
-    agents_dir: &Path,
-) -> SkillInstallStatus {
-    check_md_install_status(name, source_path, agents_dir)
-}
-
-fn check_command_install_status(
-    name: &str,
-    source_path: &Path,
-    commands_dir: &Path,
-) -> SkillInstallStatus {
-    check_md_install_status(name, source_path, commands_dir)
 }
 
 pub fn is_url(source: &str) -> bool {
@@ -567,7 +584,8 @@ fn normalize_git_url(url: &str) -> String {
     rest.to_lowercase()
 }
 
-/// Git pull all skill source repos (deduplicating by git root), then re-sync symlinks
+/// Git pull all skill source repos (deduplicating by git root), then prune broken links.
+/// Installs nothing: Items a pull brings are listed as new by `scan_all_sources`.
 /// Reports progress through a callback.
 /// Used by the TUI for non-blocking background updates.
 pub fn update_all_with_progress<F>(
@@ -598,17 +616,11 @@ pub fn update_all_with_progress<F>(
 
     let total = git_roots.len();
     let mut updated = 0;
-    let mut new_skills_total = 0;
-    let mut new_agents_total = 0;
-    let mut new_commands_total = 0;
 
     if total == 0 {
         on_progress(UpdateProgress::AllDone {
             total: 0,
             updated: 0,
-            new_skills: 0,
-            new_agents: 0,
-            new_commands: 0,
         });
         return;
     }
@@ -672,54 +684,7 @@ pub fn update_all_with_progress<F>(
     let _ = prune_broken_agents(agents_dir);
     let _ = prune_broken_commands(commands_dir);
 
-    // Re-sync new skills/agents/commands, skipping explicitly uninstalled ones
-    let uninstalled_skills = blocklist_read(skills_dir);
-    let uninstalled_agents = blocklist_read(agents_dir);
-    let uninstalled_commands = blocklist_read(commands_dir);
-    for git_root in &git_roots {
-        let new_skills = scan_skills(git_root);
-        for (name, skill_path) in new_skills {
-            let link_path = skills_dir.join(&name);
-            if link_path.symlink_metadata().is_err()
-                && !uninstalled_skills.contains(&name)
-                && install_skill(&name, &skill_path, skills_dir).is_ok()
-            {
-                new_skills_total += 1;
-            }
-        }
-
-        let new_agents = scan_agents(git_root);
-        for (name, agent_path) in new_agents {
-            let link_name = format!("{}.md", name);
-            let link_path = agents_dir.join(&link_name);
-            if link_path.symlink_metadata().is_err()
-                && !uninstalled_agents.contains(&blocklist_key(BlockKind::Agent, &name))
-                && install_agent(&name, &agent_path, agents_dir).is_ok()
-            {
-                new_agents_total += 1;
-            }
-        }
-
-        let new_cmds = scan_commands(git_root);
-        for (name, cmd_path) in new_cmds {
-            let link_name = format!("{}.md", name);
-            let link_path = commands_dir.join(&link_name);
-            if link_path.symlink_metadata().is_err()
-                && !uninstalled_commands.contains(&blocklist_key(BlockKind::Command, &name))
-                && install_command(&name, &cmd_path, commands_dir).is_ok()
-            {
-                new_commands_total += 1;
-            }
-        }
-    }
-
-    on_progress(UpdateProgress::AllDone {
-        total,
-        updated,
-        new_skills: new_skills_total,
-        new_agents: new_agents_total,
-        new_commands: new_commands_total,
-    });
+    on_progress(UpdateProgress::AllDone { total, updated });
 }
 
 /// Try to resolve the git remote URL for a directory.
@@ -763,34 +728,47 @@ pub fn scan_all_sources(
     let Ok(entries) = fs::read_dir(source_dir) else {
         return vec![];
     };
+    // Read once: every item is checked against it. Each central directory may have its own.
+    let declined = [skills_dir, agents_dir, commands_dir].map(blocklist_read);
+    let info = |item: ItemKind, name: String, path: PathBuf, repo: bool| {
+        let (install_status, preload_chars, declined) = match item {
+            ItemKind::Skill => (
+                check_install_status(&name, &path, skills_dir),
+                skill_preload_chars(&path),
+                &declined[0],
+            ),
+            ItemKind::Agent => (
+                check_md_install_status(&name, &path, agents_dir),
+                file_char_count(&path),
+                &declined[1],
+            ),
+            ItemKind::Command => (
+                check_md_install_status(&name, &path, commands_dir),
+                file_char_count(&path),
+                &declined[2],
+            ),
+        };
+        ItemInfo {
+            is_new: repo
+                && install_status == SkillInstallStatus::NotInstalled
+                && !declined.contains(&blocklist_key(item, &name)),
+            name,
+            source_path: path,
+            install_status,
+            preload_chars,
+        }
+    };
+    let infos = |item: ItemKind, found: Vec<(String, PathBuf)>, kind: &SourceKind| {
+        let repo = matches!(kind, SourceKind::Repo { .. });
+        found
+            .into_iter()
+            .map(|(name, path)| info(item, name, path, repo))
+            .collect()
+    };
     let build = |name: String, kind: SourceKind, path: PathBuf| SourceGroup {
-        skills: scan_skills(&path)
-            .into_iter()
-            .map(|(name, sp)| SkillInfo {
-                install_status: check_install_status(&name, &sp, skills_dir),
-                preload_chars: skill_preload_chars(&sp),
-                name,
-                source_path: sp,
-            })
-            .collect(),
-        agents: scan_agents(&path)
-            .into_iter()
-            .map(|(name, sp)| AgentInfo {
-                install_status: check_agent_install_status(&name, &sp, agents_dir),
-                preload_chars: file_char_count(&sp),
-                name,
-                source_path: sp,
-            })
-            .collect(),
-        commands: scan_commands(&path)
-            .into_iter()
-            .map(|(name, sp)| CommandInfo {
-                install_status: check_command_install_status(&name, &sp, commands_dir),
-                preload_chars: file_char_count(&sp),
-                name,
-                source_path: sp,
-            })
-            .collect(),
+        skills: infos(ItemKind::Skill, scan_skills(&path), &kind),
+        agents: infos(ItemKind::Agent, scan_agents(&path), &kind),
+        commands: infos(ItemKind::Command, scan_commands(&path), &kind),
         name,
         kind,
         path,
@@ -2278,16 +2256,18 @@ mod tests {
             kind: SourceKind::Repo { url: None },
             path: repo.clone(),
             skills: vec![
-                SkillInfo {
+                ItemInfo {
                     name: "skill-a".to_string(),
                     source_path: skill_a,
                     install_status: SkillInstallStatus::Installed,
+                    is_new: false,
                     preload_chars: 0,
                 },
-                SkillInfo {
+                ItemInfo {
                     name: "skill-b".to_string(),
                     source_path: skill_b,
                     install_status: SkillInstallStatus::Installed,
+                    is_new: false,
                     preload_chars: 0,
                 },
             ],
@@ -2350,7 +2330,7 @@ mod tests {
         fs::write(&source, "same").unwrap();
         fs::write(agents.join("helper.md"), "same").unwrap();
         assert_eq!(
-            check_agent_install_status("helper", &source, &agents),
+            check_md_install_status("helper", &source, &agents),
             SkillInstallStatus::Conflict
         );
     }
@@ -2499,18 +2479,9 @@ mod tests {
 
         assert_eq!(events.len(), 1);
         match &events[0] {
-            UpdateProgress::AllDone {
-                total,
-                updated,
-                new_skills,
-                new_agents,
-                new_commands,
-            } => {
+            UpdateProgress::AllDone { total, updated } => {
                 assert_eq!(*total, 0);
                 assert_eq!(*updated, 0);
-                assert_eq!(*new_skills, 0);
-                assert_eq!(*new_agents, 0);
-                assert_eq!(*new_commands, 0);
             }
             other => panic!("Expected AllDone, got {:?}", other),
         }

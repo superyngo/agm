@@ -40,6 +40,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - docs: close BACKLOG B64, B67–B69 and B76–B83, archive older Done rows
 - test: compare the saved path, not its separators, so the config test passes on Windows
 - test: run `tests/cli.rs` on a throwaway home instead of the developer's own (part of B72)
+- feat!: list new items from repos instead of installing them; `x` skips them in the Source Manager and `agm source update --all` installs them (closes B70)
+- feat: `agm source add` offers agents and commands in the same selection as skills; without a terminal, several items need `--all`
 
 ### 2026-12-17
 
