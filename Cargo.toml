@@ -4,6 +4,7 @@ name = "agm"
 version = "0.18.0"
 
 edition = "2021"
+license = "MIT"
 description = "AI Agent Manager - centralized config management for AI CLI tools"
 
 [lib]

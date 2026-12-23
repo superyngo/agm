@@ -24,12 +24,12 @@ wenget install agm
 #### Linux / macOS (Bash)
 
 ```bash
-curl -fsSL https://gist.githubusercontent.com/superyngo/a6b786af38b8b4c2ce15a70ae5387bd7/raw/gpinstall.sh | APP_NAME="agm" REPO="YOUR_USERNAME/agm" bash
+curl -fsSL https://gist.githubusercontent.com/superyngo/a6b786af38b8b4c2ce15a70ae5387bd7/raw/gpinstaller.sh | APP_NAME="agm" REPO="superyngo/agm" bash
 ```
 
 **Uninstall:**
 ```bash
-curl -fsSL https://gist.githubusercontent.com/superyngo/a6b786af38b8b4c2ce15a70ae5387bd7/raw/gpinstall.sh | APP_NAME="agm" REPO="YOUR_USERNAME/agm" bash -s uninstall
+curl -fsSL https://gist.githubusercontent.com/superyngo/a6b786af38b8b4c2ce15a70ae5387bd7/raw/gpinstaller.sh | APP_NAME="agm" REPO="superyngo/agm" bash -s uninstall
 ```
 
 The installation script will:
@@ -49,7 +49,7 @@ The installation script will:
 
 #### From Precompiled Binaries
 
-Download the latest release for your platform from the [Releases](https://github.com/YOUR_USERNAME/agm/releases) page.
+Download the latest release for your platform from the [Releases](https://github.com/superyngo/agm/releases) page.
 
 **Linux/macOS:**
 ```bash
@@ -74,7 +74,7 @@ If you prefer to build from source, ensure you have [Rust](https://rustup.rs/) i
 
 ```bash
 # Clone the repository
-git clone https://github.com/YOUR_USERNAME/agm.git
+git clone https://github.com/superyngo/agm.git
 cd agm
 
 # Build release binary
@@ -247,4 +247,4 @@ cargo build --release
 
 ## License
 
-See LICENSE file.
+MIT. See [LICENSE](LICENSE).
