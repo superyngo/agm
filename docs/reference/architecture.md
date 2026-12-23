@@ -92,4 +92,6 @@ cargo test -- --nocapture  # show println! output
 
 Unit tests live in each module behind `#[cfg(test)]` and use `tempfile`; `tests/cli.rs` is an
 integration test using `assert_cmd`, while `tests/source_ops.rs` directly tests the `agm::skills`
-API without `assert_cmd`. See [releasing.md](releasing.md) for the release process.
+API without `assert_cmd`. `.github/workflows/ci.yml` runs `cargo fmt --check` (Linux), clippy with
+warnings denied, and the tests on Linux, macOS and Windows for pushes to `main` and pull requests.
+See [releasing.md](releasing.md) for the release process.
