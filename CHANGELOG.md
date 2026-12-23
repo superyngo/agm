@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - docs: close BACKLOG B86, confirmed on the v0.19.0 Release page
 - fix: adding or deleting a source by URL works when a git `insteadOf` rule rewrites that URL, and lists show the URL as typed, not a rewritten one that may hold a token (B87)
+- docs: close BACKLOG B87
 
 ## [v0.19.0] - 2026-12-23
 
