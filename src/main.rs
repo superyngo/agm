@@ -521,6 +521,7 @@ fn source_update(
     source_dir: &std::path::Path,
 ) -> anyhow::Result<()> {
     use skills::UpdateProgress::*;
+    let (mut failed, mut all) = (0, 0);
     skills::update_all_with_progress(
         skills_dir,
         agents_dir,
@@ -547,6 +548,7 @@ fn source_update(
                 new_agents,
                 new_commands,
             } => {
+                (failed, all) = (total - updated, total);
                 println!(
                     "\nUpdated {}/{}; {} new skill(s), {} new agent(s), {} new command(s).",
                     updated, total, new_skills, new_agents, new_commands
@@ -554,6 +556,9 @@ fn source_update(
             }
         },
     );
+    if failed > 0 {
+        anyhow::bail!("{} of {} source(s) failed to update", failed, all);
+    }
     Ok(())
 }
 

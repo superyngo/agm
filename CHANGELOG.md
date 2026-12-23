@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - fix: a central path changed on the Tool tab is used by the Source tab as soon as you switch to it (B67)
 - fix: a source typed in the add prompt is kept when an update is still running (B79)
 - fix: `local` and `agm_tools` are refused as source names, in any letter case; use `-n <name>` to add a folder or repo called that (B64)
+- fix: `agm source update` still tries every repo but now exits 1 when a pull failed (B69)
 
 ### 2026-12-17
 

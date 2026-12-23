@@ -31,7 +31,7 @@ default handling.
 | `agm tool status` | no | Print the status table. |
 | `agm source` | TUI | Open the **Shell** on the **Source Manager** tab. See [tui.md](tui.md). |
 | `agm source add <source> [-n\|--name <name>] [--all]` | prompts | Add a **Source** from a URL, `user/repo` shorthand, or local path. |
-| `agm source update` | no | `git pull` every repo **Source**, then re-sync links. |
+| `agm source update` | no | `git pull` every repo **Source**, then re-sync links. Every repo is tried; exits 1 if any pull failed. |
 | `agm source list` | no | List every **Source** with its **Item**s. |
 | `agm source del <target> [--yes]` | no | Delete a **Source** by directory name or repo URL. Content migrated from a **Tool** (`agm_tools/<tool key>`) may be the only copy, so it is refused without `--yes`. |
 | `agm source rename <old> <new>` | no | Rename a **Source** directory and relink its installed **Item**s. |
