@@ -202,12 +202,11 @@ fn link_points_to(link: &Path, source: &Path, is_dir: bool) -> bool {
 /// Errors if a skill with the same name from a different source already exists.
 pub fn install_skill(name: &str, source_path: &Path, skills_dir: &Path) -> anyhow::Result<()> {
     fs::create_dir_all(skills_dir)?;
-    blocklist_remove(skills_dir, name)?;
     let link_path = skills_dir.join(name);
 
     if link_path.exists() || link_path.symlink_metadata().is_ok() {
         if link_points_to(&link_path, source_path, true) {
-            return Ok(());
+            return blocklist_remove(skills_dir, name);
         }
         anyhow::bail!(
             "Skill '{}' already exists (installed from another source). Uninstall it first.",
@@ -217,7 +216,7 @@ pub fn install_skill(name: &str, source_path: &Path, skills_dir: &Path) -> anyho
 
     platform::link_dir(source_path, &link_path)
         .with_context(|| format!("Failed to install skill: {}", name))?;
-    Ok(())
+    blocklist_remove(skills_dir, name)
 }
 
 /// Uninstall a single skill by removing its symlink from the agm skills directory.
@@ -2992,6 +2991,23 @@ mod blocklist_rename_tests {
         // Explicit reinstall clears the entry.
         install_agent("x", &src, &agents).unwrap();
         assert!(!blocklist_read(&agents).contains("agent:x"));
+    }
+
+    #[test]
+    fn failed_install_keeps_the_blocklist_entry() {
+        let tmp = tempfile::tempdir().unwrap();
+        let skills = tmp.path().join("skills");
+        let source = tmp.path().join("source/foo");
+        fs::create_dir_all(&source).unwrap();
+        fs::create_dir_all(skills.join("foo")).unwrap();
+        blocklist_add(&skills, "foo").unwrap();
+
+        assert!(install_skill("foo", &source, &skills).is_err());
+        assert!(blocklist_read(&skills).contains("foo"));
+
+        fs::remove_dir(skills.join("foo")).unwrap();
+        install_skill("foo", &source, &skills).unwrap();
+        assert!(!blocklist_read(&skills).contains("foo"));
     }
 
     #[test]

@@ -58,7 +58,7 @@ installed.
 
 | Operation | Effect |
 |---|---|
-| `install_skill` | create the central directory if needed, drop the name from the **Blocklist**, then link `skills/<name>` → the source directory. Already correctly linked → no-op. Name taken by another source → error `Skill '<name>' already exists (installed from another source). Uninstall it first.` |
+| `install_skill` | create the central directory if needed, link `skills/<name>` → the source directory, then drop the name from the **Blocklist** (a failed install keeps the entry). Already correctly linked → only the **Blocklist** entry is dropped. Name taken by another source → error `Skill '<name>' already exists (installed from another source). Uninstall it first.` |
 | `install_agent` / `install_command` | same, with a file link at `<name>.md`. Identity is checked with `same_file`, so a Windows hardlink counts as installed. |
 | `uninstall_skill` | remove the link and **add the name to the Blocklist**. Never touches `source/`. |
 | `uninstall_agent` / `uninstall_command` | remove the link and add `agent:<name>` / `command:<name>` to the **Blocklist**. |
