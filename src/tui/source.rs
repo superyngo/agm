@@ -1644,17 +1644,16 @@ impl App {
     }
 
     fn do_add_submit(&mut self) {
-        self.input_mode = InputMode::None;
         let source = self.add_input.text().trim().to_string();
+        // While a task runs, keep the prompt and what was typed.
+        if !source.is_empty() && self.busy() {
+            return;
+        }
+        self.input_mode = InputMode::None;
         self.add_input.clear();
 
         if source.is_empty() {
             self.set_status("Add cancelled");
-            return;
-        }
-
-        if self.background_task.as_ref().is_some_and(|t| t.is_running) {
-            self.set_status("A task is already in progress");
             return;
         }
 
@@ -2835,7 +2834,11 @@ fn render_footer(app: &App, frame: &mut Frame, area: Rect) {
         let line = app
             .add_input
             .render_line("Add source: ", prefix_style, text_style, inner.width);
-        frame.render_widget(Paragraph::new(line), inner);
+        let mut lines = vec![line];
+        if app.status_message.is_set() {
+            lines.push(app.status_message.to_line());
+        }
+        frame.render_widget(Paragraph::new(lines), inner);
     } else if app.input_mode == InputMode::Rename {
         let prefix_style = Style::default()
             .fg(Color::Cyan)
@@ -2940,7 +2943,7 @@ fn push_clone_progress(log: &mut super::log::LogBuffer, evt: &skills::CloneProgr
 
 #[cfg(test)]
 mod tests {
-    use super::{row_leaf_key, App, Category, ListRow};
+    use super::{row_leaf_key, App, Category, InputMode, ListRow};
     use crate::{config::Config, skills};
 
     /// An app on `<tmp>/<name>/{source,skills,agents,commands}`, without the startup update.
@@ -2964,6 +2967,22 @@ mod tests {
             dir("commands"),
             dir("source"),
         )
+    }
+
+    #[test]
+    fn a_typed_source_is_kept_while_a_task_runs() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app_at(tmp.path(), "a");
+        let (_tx, rx) = std::sync::mpsc::channel();
+        app.background_task = Some(crate::tui::background::BackgroundTask::new(rx));
+        app.input_mode = InputMode::Add;
+        app.add_input = crate::tui::text_input::TextInput::with_text("user/repo");
+
+        app.do_add_submit();
+
+        assert!(app.input_mode == InputMode::Add);
+        assert_eq!(app.add_input.text(), "user/repo");
+        assert!(app.status_message.is_set());
     }
 
     #[test]
