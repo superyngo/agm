@@ -616,12 +616,11 @@ fn source_list(
     let mut totals = [(0usize, 0usize); 3];
     for group in &groups {
         let icon = match &group.kind {
-            skills::SourceKind::Repo { .. } => "📦",
+            skills::SourceKind::Repo => "📦",
             skills::SourceKind::Local | skills::SourceKind::Migrated { .. } => "📁",
         };
         let detail = match &group.kind {
-            skills::SourceKind::Repo { url } => url
-                .as_deref()
+            skills::SourceKind::Repo => skills::repo_url(&group.path)
                 .map(|u| format!("repo: {}", u))
                 .unwrap_or_else(|| "repo".into()),
             skills::SourceKind::Local => "local".into(),

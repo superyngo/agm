@@ -573,6 +573,35 @@ fn installed_agents_follow_the_source_after_a_pull() {
     assert_eq!(store_items(h, "agents"), [""; 0]);
 }
 
+/// Running `git` once per repo made every scan slow; only showing the URL needs it.
+#[test]
+fn scanning_runs_no_git() {
+    // The stand-in for `git` is a shell script.
+    if !cfg!(unix) {
+        return;
+    }
+    let (home, _up) = setup_repo();
+    let h = home.path();
+    let bin = h.join("bin");
+    write(&bin.join("git"), "#!/bin/sh\necho x >> \"$HOME/calls\"\n");
+    let chmod = std::process::Command::new("chmod")
+        .arg("+x")
+        .arg(bin.join("git"))
+        .status()
+        .unwrap();
+    assert!(chmod.success());
+    let git_calls = |args: &[&str]| {
+        agm(h).args(args).env("PATH", &bin).assert().success();
+        fs::read_to_string(h.join("calls")).map_or(0, |s| s.lines().count())
+    };
+    assert_eq!(git_calls(&["tool", "status"]), 0);
+    assert_eq!(git_calls(&["source", "list"]), 1);
+
+    let run = agm(h).args(["source", "list"]).assert().success();
+    let out = String::from_utf8_lossy(&run.get_output().stdout).into_owned();
+    assert!(out.contains("repo: file://"), "{out}");
+}
+
 #[test]
 fn source_add_installs_agents_only_when_chosen() {
     let home = setup();

@@ -48,8 +48,8 @@ impl ItemKind {
 /// What kind of source this is
 #[derive(Debug, Clone)]
 pub enum SourceKind {
-    /// Git-cloned repository (URL from config or git remote lookup)
-    Repo { url: Option<String> },
+    /// Git-cloned repository. Its URL is looked up on demand (`repo_url`): that runs `git`.
+    Repo,
     /// Copied local directory (source_dir/local/{name}/)
     Local,
     /// Migrated from tool during agm link (source_dir/agm_tools/{tool}/)
@@ -748,8 +748,8 @@ pub fn update_all_with_progress<F>(
     on_progress(UpdateProgress::AllDone { total, updated });
 }
 
-/// Try to resolve the git remote URL for a directory.
-fn resolve_repo_url(path: &Path) -> Option<String> {
+/// The git remote URL of a repo source. Runs `git`, so call it only when the URL is needed.
+pub fn repo_url(path: &Path) -> Option<String> {
     std::process::Command::new("git")
         .args(["remote", "get-url", "origin"])
         .current_dir(path)
@@ -820,7 +820,7 @@ pub fn scan_all_sources(
         }
     };
     let infos = |item: ItemKind, found: Vec<(String, PathBuf)>, kind: &SourceKind| {
-        let repo = matches!(kind, SourceKind::Repo { .. });
+        let repo = matches!(kind, SourceKind::Repo);
         found
             .into_iter()
             .map(|(name, path)| info(item, name, path, repo))
@@ -871,8 +871,7 @@ pub fn scan_all_sources(
                 }
             }
             _ => {
-                let url = resolve_repo_url(&path);
-                groups.push(build(dir_name, SourceKind::Repo { url }, path));
+                groups.push(build(dir_name, SourceKind::Repo, path));
             }
         }
     }
@@ -992,20 +991,7 @@ pub fn clone_or_pull(
     let repo_path = source_dir.join(&name);
 
     let action = if repo_path.is_dir() {
-        let existing_url = Command::new("git")
-            .args(["remote", "get-url", "origin"])
-            .current_dir(&repo_path)
-            .output()
-            .ok()
-            .and_then(|o| {
-                if o.status.success() {
-                    String::from_utf8(o.stdout)
-                        .ok()
-                        .map(|s| s.trim().to_string())
-                } else {
-                    None
-                }
-            });
+        let existing_url = repo_url(&repo_path);
         if let Some(ref existing) = existing_url {
             if normalize_git_url(existing) != normalize_git_url(url) {
                 anyhow::bail!(
@@ -1709,9 +1695,9 @@ pub fn resolve_source_target(
     let target_norm = normalize_git_url(&target_canonical);
     let by_url: Vec<&SourceGroup> = groups
         .iter()
-        .filter(|g| match &g.kind {
-            SourceKind::Repo { url: Some(u) } => normalize_git_url(u) == target_norm,
-            _ => false,
+        .filter(|g| {
+            matches!(g.kind, SourceKind::Repo)
+                && repo_url(&g.path).is_some_and(|u| normalize_git_url(&u) == target_norm)
         })
         .collect();
     if by_url.len() == 1 {
@@ -2125,7 +2111,7 @@ mod tests {
         assert_eq!(groups[0].name, "my-repo");
         assert_eq!(groups[0].skills.len(), 2);
         match &groups[0].kind {
-            SourceKind::Repo { url: _u } => {
+            SourceKind::Repo => {
                 // URL resolved from git remote; in test env it will be None (no real git repo)
             }
             _ => panic!("Expected Repo"),
@@ -2314,7 +2300,7 @@ mod tests {
 
         let group = SourceGroup {
             name: "my-repo".to_string(),
-            kind: SourceKind::Repo { url: None },
+            kind: SourceKind::Repo,
             path: repo.clone(),
             skills: vec![
                 ItemInfo {

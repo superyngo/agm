@@ -1289,13 +1289,13 @@ impl App {
             }
 
             let icon = match &group.kind {
-                SourceKind::Repo { .. } => "📦",
+                SourceKind::Repo => "📦",
                 SourceKind::Local => "📁",
                 SourceKind::Migrated { .. } => "🔄",
             };
             let kind_str = match &group.kind {
-                SourceKind::Repo { url: Some(url) } => format!("Repo: {url}"),
-                SourceKind::Repo { url: None } => "Repo".to_string(),
+                SourceKind::Repo => skills::repo_url(&group.path)
+                    .map_or_else(|| "Repo".to_string(), |url| format!("Repo: {url}")),
                 SourceKind::Local => "Local".to_string(),
                 SourceKind::Migrated { tool } => format!("Migrated from {tool}"),
             };
@@ -1467,8 +1467,10 @@ impl App {
         ]));
 
         let kind_str = match &group.kind {
-            SourceKind::Repo { url: Some(url) } => format!("Repo ({})", url),
-            SourceKind::Repo { url: None } => "Repo (no URL)".to_string(),
+            SourceKind::Repo => skills::repo_url(&group.path).map_or_else(
+                || "Repo (no URL)".to_string(),
+                |url| format!("Repo ({})", url),
+            ),
             SourceKind::Local => "Local".to_string(),
             SourceKind::Migrated { tool } => format!("Migrated from {}", tool),
         };
@@ -2314,7 +2316,7 @@ fn row_leaf_key(row: &ListRow) -> Option<(Category, usize, usize)> {
 
 fn kind_icon(kind: &SourceKind) -> &'static str {
     match kind {
-        SourceKind::Repo { .. } => "📦",
+        SourceKind::Repo => "📦",
         SourceKind::Local => "📁",
         SourceKind::Migrated { .. } => "🔀",
     }
@@ -2322,7 +2324,7 @@ fn kind_icon(kind: &SourceKind) -> &'static str {
 
 fn kind_label(kind: &SourceKind) -> &'static str {
     match kind {
-        SourceKind::Repo { .. } => "repo",
+        SourceKind::Repo => "repo",
         SourceKind::Local => "local",
         SourceKind::Migrated { .. } => "migrated",
     }

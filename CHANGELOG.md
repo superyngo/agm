@@ -43,6 +43,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - feat!: list new items from repos instead of installing them; `x` skips them in the Source Manager and `agm source update --all` installs them (closes B70)
 - feat: `agm source add` offers agents and commands in the same selection as skills; without a terminal, several items need `--all`
 - fix: on Windows, installed agents and commands follow their source after an update instead of keeping the old version (B75)
+- perf: scanning sources no longer runs `git` once per repo; with 40 repos `agm tool status` went from 1.0 s to 0.04 s (B73)
 
 ### 2026-12-17
 
