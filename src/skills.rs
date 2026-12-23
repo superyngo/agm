@@ -748,10 +748,11 @@ pub fn update_all_with_progress<F>(
     on_progress(UpdateProgress::AllDone { total, updated });
 }
 
-/// The git remote URL of a repo source. Runs `git`, so call it only when the URL is needed.
+/// The git remote URL of a repo source, as the user typed it: `git remote get-url` would apply
+/// `insteadOf` rules. Runs `git`, so call it only when the URL is needed.
 pub fn repo_url(path: &Path) -> Option<String> {
     std::process::Command::new("git")
-        .args(["remote", "get-url", "origin"])
+        .args(["config", "--get", "remote.origin.url"])
         .current_dir(path)
         .output()
         .ok()
