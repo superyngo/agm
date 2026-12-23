@@ -79,6 +79,19 @@ fn preload_block_scalar() {
 }
 
 #[test]
+fn preload_block_scalar_with_modifiers() {
+    for marker in [">-", "|-", ">+", "|2"] {
+        let d = tempdir().unwrap();
+        write(
+            d.path(),
+            "SKILL.md",
+            &format!("---\nname: foo\ndescription: {marker}\n  line one\n  line two\n---\n"),
+        );
+        assert_eq!(skill_preload_chars(d.path()), 3 + 17, "{marker}");
+    }
+}
+
+#[test]
 fn preload_no_frontmatter() {
     let d = tempdir().unwrap();
     let skill = d.path().join("s");
@@ -264,6 +277,11 @@ fn validate_names() {
     assert!(validate_source_name("..").is_err());
     assert!(validate_source_name("a/b").is_err());
     assert!(validate_source_name("a\\b").is_err());
+    // AGM's own directories, in any case: macOS and Windows usually ignore case.
+    assert!(validate_source_name("local").is_err());
+    assert!(validate_source_name("agm_tools").is_err());
+    assert!(validate_source_name("Local").is_err());
+    assert!(validate_source_name("local-skills").is_ok());
 }
 
 #[test]
@@ -419,4 +437,45 @@ fn rename_target_exists_errors() {
     .unwrap_err();
     assert!(err.to_string().contains("already exists"));
     assert!(source_dir.join("old").exists()); // unchanged
+}
+
+#[test]
+fn an_empty_repo_is_reported_as_removed_only_after_a_clone() {
+    use agm::skills::clone_or_pull;
+
+    let d = tempdir().unwrap();
+    let up = d.path().join("up");
+    fs::create_dir(&up).unwrap();
+    write(&up, "README.md", "nothing to install");
+    let git = |args: &[&str]| {
+        let done = std::process::Command::new("git")
+            .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+            .args(["-c", "commit.gpgsign=false"])
+            .args(args)
+            .current_dir(&up)
+            .output()
+            .unwrap();
+        assert!(done.status.success(), "git {args:?}: {done:?}");
+    };
+    git(&["init", "-q"]);
+    git(&["add", "-A"]);
+    git(&["commit", "-qm", "1"]);
+    let url = up.to_string_lossy().into_owned();
+    let source = d.path().join("source");
+    let add = || {
+        clone_or_pull(&url, &source, Some("repo"), |_| {})
+            .unwrap_err()
+            .to_string()
+    };
+
+    let cloned = add();
+    assert!(cloned.contains("Clone removed"), "{cloned}");
+    assert!(!source.join("repo").exists());
+
+    let dest = source.join("repo").to_string_lossy().into_owned();
+    git(&["clone", "-q", &url, &dest]);
+    let pulled = add();
+    assert!(pulled.starts_with("No skills"), "{pulled}");
+    assert!(!pulled.contains("removed"), "{pulled}");
+    assert!(source.join("repo").exists());
 }

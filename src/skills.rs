@@ -202,12 +202,11 @@ fn link_points_to(link: &Path, source: &Path, is_dir: bool) -> bool {
 /// Errors if a skill with the same name from a different source already exists.
 pub fn install_skill(name: &str, source_path: &Path, skills_dir: &Path) -> anyhow::Result<()> {
     fs::create_dir_all(skills_dir)?;
-    blocklist_remove(skills_dir, name)?;
     let link_path = skills_dir.join(name);
 
     if link_path.exists() || link_path.symlink_metadata().is_ok() {
         if link_points_to(&link_path, source_path, true) {
-            return Ok(());
+            return blocklist_remove(skills_dir, name);
         }
         anyhow::bail!(
             "Skill '{}' already exists (installed from another source). Uninstall it first.",
@@ -217,7 +216,7 @@ pub fn install_skill(name: &str, source_path: &Path, skills_dir: &Path) -> anyho
 
     platform::link_dir(source_path, &link_path)
         .with_context(|| format!("Failed to install skill: {}", name))?;
-    Ok(())
+    blocklist_remove(skills_dir, name)
 }
 
 /// Uninstall a single skill by removing its symlink from the agm skills directory.
@@ -1077,13 +1076,12 @@ pub fn clone_or_pull(
         && scan_agents(&repo_path).is_empty()
         && scan_commands(&repo_path).is_empty()
     {
+        let mut note = "";
         if action == CloneAction::Clone {
             let _ = fs::remove_dir_all(&repo_path);
+            note = " Clone removed.";
         }
-        anyhow::bail!(
-            "No skills, agents or commands found in {}. Clone removed.",
-            url
-        );
+        anyhow::bail!("No skills, agents or commands found in {}.{}", url, note);
     }
     Ok((repo_path, skills))
 }
@@ -1565,8 +1563,9 @@ fn extract_key_value_chars(lines: &[&str], key: &str) -> usize {
         }
         let rest = &line[prefix.len()..];
         let rest_trim = rest.trim();
-        if rest_trim == "|" || rest_trim == ">" {
-            // Block scalar — collect subsequent indented lines
+        let modifiers = rest_trim.strip_prefix(['|', '>']);
+        if modifiers.is_some_and(|m| m.chars().all(|c| matches!(c, '-' | '+' | '1'..='9'))) {
+            // Block scalar (`|`, `>-`, `|2`, …) — collect subsequent indented lines
             let mut acc = String::new();
             for cont in &lines[i + 1..] {
                 if cont.trim().is_empty() {
@@ -1706,6 +1705,12 @@ pub fn validate_source_name(name: &str) -> anyhow::Result<()> {
     }
     if name.contains('/') || name.contains('\\') {
         anyhow::bail!("source name must not contain '/' or '\\\\'");
+    }
+    if ["local", "agm_tools"]
+        .iter()
+        .any(|r| name.eq_ignore_ascii_case(r))
+    {
+        anyhow::bail!("'{}' is reserved by AGM, choose another source name", name);
     }
     Ok(())
 }
@@ -2986,6 +2991,23 @@ mod blocklist_rename_tests {
         // Explicit reinstall clears the entry.
         install_agent("x", &src, &agents).unwrap();
         assert!(!blocklist_read(&agents).contains("agent:x"));
+    }
+
+    #[test]
+    fn failed_install_keeps_the_blocklist_entry() {
+        let tmp = tempfile::tempdir().unwrap();
+        let skills = tmp.path().join("skills");
+        let source = tmp.path().join("source/foo");
+        fs::create_dir_all(&source).unwrap();
+        fs::create_dir_all(skills.join("foo")).unwrap();
+        blocklist_add(&skills, "foo").unwrap();
+
+        assert!(install_skill("foo", &source, &skills).is_err());
+        assert!(blocklist_read(&skills).contains("foo"));
+
+        fs::remove_dir(skills.join("foo")).unwrap();
+        install_skill("foo", &source, &skills).unwrap();
+        assert!(!blocklist_read(&skills).contains("foo"));
     }
 
     #[test]

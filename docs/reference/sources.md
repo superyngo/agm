@@ -58,7 +58,7 @@ installed.
 
 | Operation | Effect |
 |---|---|
-| `install_skill` | create the central directory if needed, drop the name from the **Blocklist**, then link `skills/<name>` → the source directory. Already correctly linked → no-op. Name taken by another source → error `Skill '<name>' already exists (installed from another source). Uninstall it first.` |
+| `install_skill` | create the central directory if needed, link `skills/<name>` → the source directory, then drop the name from the **Blocklist** (a failed install keeps the entry). Already correctly linked → only the **Blocklist** entry is dropped. Name taken by another source → error `Skill '<name>' already exists (installed from another source). Uninstall it first.` |
 | `install_agent` / `install_command` | same, with a file link at `<name>.md`. Identity is checked with `same_file`, so a Windows hardlink counts as installed. |
 | `uninstall_skill` | remove the link and **add the name to the Blocklist**. Never touches `source/`. |
 | `uninstall_agent` / `uninstall_command` | remove the link and add `agent:<name>` / `command:<name>` to the **Blocklist**. |
@@ -72,24 +72,25 @@ clears the entry. Skills are stored under their bare name; agents and commands a
 ## `prune_broken_*`
 
 Each of `skills/`, `agents/`, `commands/` can be swept for links whose target no longer exists;
-the count of removed links is returned. Pruning runs at the start of `agm tool link` (skills and
-agents) and `agm source list`/`update` (all three).
+the count of removed links is returned. All three are pruned at the start of `agm tool link`
+and `agm source list`, and at the end of `agm source update`.
 
 ## Add a source
 
 | Input | Path taken | Lands in |
 |---|---|---|
-| `https://…`, `http://…`, `git@…` | `clone_or_pull` | `source/<repo name>/` |
+| `https://…`, `http://…`, `ssh://…`, `git://…`, `git@…` | `clone_or_pull` | `source/<repo name>/` |
 | `user/repo` | rewritten to `https://github.com/user/repo`, then `clone_or_pull` | `source/repo/` |
 | anything else | `add_local_copy` | `source/local/<dir name>/` |
 
 - The repo name is the last URL segment with `.git` stripped. `-n/--name` overrides it and is
-  validated by `validate_source_name` (rejects empty, `.`, `..`, and any `/` or `\`).
+  validated by `validate_source_name` (rejects empty, `.`, `..`, any `/` or `\`, and the reserved
+  names `local` and `agm_tools` in any letter case).
 - `clone_or_pull` clones with `--depth 1` (shallow clone). When the target directory already exists,
   it pulls instead, reporting `CloneAction::Clone` or `Pull`. Git stdout/stderr are **piped and
   forwarded as `CloneProgress::GitLine` events**, never inherited, so a TUI's display is never
   corrupted — pinned by `tests/source_ops.rs::clone_or_pull_routes_errors_through_callback_not_stdout`.
-- `add_local_copy` **scans before copying** and errors if the directory contains no **Skill**;
+- `add_local_copy` **scans before copying** and errors if the directory contains no **Item**;
   the original directory is left untouched. It refuses a directory that contains `source/` itself.
   When the copy fails (a broken symlink, a symlink loop, an unreadable file) the partial copy is
   removed and the error names the path.

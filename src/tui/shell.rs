@@ -19,6 +19,7 @@ use crossterm::{
 use ratatui::{backend::CrosstermBackend, Terminal};
 
 use super::{source, tool};
+use crate::config::Config;
 
 /// Which screen is currently on top.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -30,6 +31,26 @@ pub enum Tab {
 pub fn run(config_path: Option<PathBuf>, initial: Tab) -> Result<()> {
     let config = crate::init::ensure_config(config_path.clone())?;
 
+    let prev_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        restore_terminal();
+        prev_hook(info);
+    }));
+
+    let result = run_screens(config, config_path, initial);
+
+    // Also after an error: the shell must get a usable terminal back.
+    restore_terminal();
+    let _ = std::panic::take_hook();
+    result
+}
+
+fn restore_terminal() {
+    let _ = disable_raw_mode();
+    let _ = stdout().execute(LeaveAlternateScreen);
+}
+
+fn run_screens(config: Config, config_path: Option<PathBuf>, initial: Tab) -> Result<()> {
     let mut tool_app: Option<tool::ToolApp> = None;
     let mut source_app: Option<source::App> = None;
     match initial {
@@ -37,13 +58,6 @@ pub fn run(config_path: Option<PathBuf>, initial: Tab) -> Result<()> {
         Tab::Source => source_app = Some(source::App::build(config.clone())),
     }
     let mut active = initial;
-
-    let prev_hook = std::panic::take_hook();
-    std::panic::set_hook(Box::new(move |info| {
-        let _ = disable_raw_mode();
-        let _ = stdout().execute(LeaveAlternateScreen);
-        prev_hook(info);
-    }));
 
     enable_raw_mode()?;
     stdout().execute(EnterAlternateScreen)?;
@@ -156,8 +170,5 @@ pub fn run(config_path: Option<PathBuf>, initial: Tab) -> Result<()> {
         }
     }
 
-    disable_raw_mode()?;
-    stdout().execute(LeaveAlternateScreen)?;
-    let _ = std::panic::take_hook();
     Ok(())
 }

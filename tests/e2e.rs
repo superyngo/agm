@@ -484,3 +484,38 @@ fn deleting_migrated_content_needs_yes() {
     agm(h).args(del).assert().success();
     assert_eq!(store_items(h, "skills"), [""; 0]);
 }
+
+fn git(dir: &Path, args: &[&str]) {
+    let done = std::process::Command::new("git")
+        .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+        .args(["-c", "commit.gpgsign=false"])
+        .args(args)
+        .current_dir(dir)
+        .output()
+        .unwrap();
+    assert!(done.status.success(), "git {args:?}: {done:?}");
+}
+
+#[test]
+fn source_update_fails_when_a_pull_fails_but_tries_every_repo() {
+    let home = setup();
+    let h = home.path();
+    let up = h.join("upstream");
+    write(&up.join("one/SKILL.md"), "body");
+    git(&up, &["init", "-q"]);
+    git(&up, &["add", "-A"]);
+    git(&up, &["commit", "-qm", "1"]);
+    let source = h.join(".local/share/agm/source");
+    let url = up.to_string_lossy().into_owned();
+    git(&source, &["clone", "-q", &url, "good"]);
+    agm(h).args(["source", "update"]).assert().success();
+
+    for name in ["a-broken", "z-broken"] {
+        fs::create_dir(source.join(name)).unwrap();
+        git(&source.join(name), &["init", "-q"]);
+    }
+    let run = agm(h).args(["source", "update"]).assert().failure();
+    let out = String::from_utf8_lossy(&run.get_output().stdout).into_owned();
+    assert!(out.contains("Updated 1/3"), "{out}");
+    assert!(stderr(&run).contains("2 of 3"), "{}", stderr(&run));
+}

@@ -211,7 +211,30 @@ impl App {
     /// changes itself).
     pub(crate) fn sync_config(&mut self, config: Config) {
         self.config = config;
-        self.rebuild_rows();
+        let agm = &self.config.agm;
+        let dirs = [
+            expand_tilde(&agm.skills_source),
+            expand_tilde(&agm.agents_source),
+            expand_tilde(&agm.commands_source),
+            expand_tilde(&agm.source_dir),
+        ];
+        let current = [
+            &self.skills_dir,
+            &self.agents_dir,
+            &self.commands_dir,
+            &self.source_dir,
+        ];
+        if dirs.iter().ne(current) {
+            [
+                self.skills_dir,
+                self.agents_dir,
+                self.commands_dir,
+                self.source_dir,
+            ] = dirs;
+            self.refresh();
+        } else {
+            self.rebuild_rows();
+        }
     }
 
     pub(crate) fn is_modal(&self) -> bool {
@@ -266,14 +289,6 @@ impl App {
                         );
                         self.refresh();
                         self.set_status("Update complete");
-                    }
-                    TaskEvent::OperationResult { message, success } => {
-                        let level = if success {
-                            super::log::LogLevel::Success
-                        } else {
-                            super::log::LogLevel::Error
-                        };
-                        self.log.push(level, message);
                     }
                     TaskEvent::CloneLine { line, is_err } => {
                         let level = if is_err {
@@ -1621,17 +1636,16 @@ impl App {
     }
 
     fn do_add_submit(&mut self) {
-        self.input_mode = InputMode::None;
         let source = self.add_input.text().trim().to_string();
+        // While a task runs, keep the prompt and what was typed.
+        if !source.is_empty() && self.busy() {
+            return;
+        }
+        self.input_mode = InputMode::None;
         self.add_input.clear();
 
         if source.is_empty() {
             self.set_status("Add cancelled");
-            return;
-        }
-
-        if self.background_task.as_ref().is_some_and(|t| t.is_running) {
-            self.set_status("A task is already in progress");
             return;
         }
 
@@ -2812,7 +2826,11 @@ fn render_footer(app: &App, frame: &mut Frame, area: Rect) {
         let line = app
             .add_input
             .render_line("Add source: ", prefix_style, text_style, inner.width);
-        frame.render_widget(Paragraph::new(line), inner);
+        let mut lines = vec![line];
+        if app.status_message.is_set() {
+            lines.push(app.status_message.to_line());
+        }
+        frame.render_widget(Paragraph::new(lines), inner);
     } else if app.input_mode == InputMode::Rename {
         let prefix_style = Style::default()
             .fg(Color::Cyan)
@@ -2917,8 +2935,63 @@ fn push_clone_progress(log: &mut super::log::LogBuffer, evt: &skills::CloneProgr
 
 #[cfg(test)]
 mod tests {
-    use super::{row_leaf_key, Category, ListRow};
-    use crate::skills;
+    use super::{row_leaf_key, App, Category, InputMode, ListRow};
+    use crate::{config::Config, skills};
+
+    /// An app on `<tmp>/<name>/{source,skills,agents,commands}`, without the startup update.
+    fn config_at(tmp: &std::path::Path, name: &str) -> Config {
+        let at = |dir: &str| tmp.join(name).join(dir).to_string_lossy().into_owned();
+        let mut config = Config::default_config();
+        config.agm.source_dir = at("source");
+        config.agm.skills_source = at("skills");
+        config.agm.agents_source = at("agents");
+        config.agm.commands_source = at("commands");
+        config
+    }
+
+    fn app_at(tmp: &std::path::Path, name: &str) -> App {
+        let dir = |d: &str| tmp.join(name).join(d);
+        App::new(
+            config_at(tmp, name),
+            Vec::new(),
+            dir("skills"),
+            dir("agents"),
+            dir("commands"),
+            dir("source"),
+        )
+    }
+
+    #[test]
+    fn a_typed_source_is_kept_while_a_task_runs() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app_at(tmp.path(), "a");
+        let (_tx, rx) = std::sync::mpsc::channel();
+        app.background_task = Some(crate::tui::background::BackgroundTask::new(rx));
+        app.input_mode = InputMode::Add;
+        app.add_input = crate::tui::text_input::TextInput::with_text("user/repo");
+
+        app.do_add_submit();
+
+        assert!(app.input_mode == InputMode::Add);
+        assert_eq!(app.add_input.text(), "user/repo");
+        assert!(app.status_message.is_set());
+    }
+
+    #[test]
+    fn changed_central_paths_are_used_at_once() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app_at(tmp.path(), "old");
+        let skill = tmp.path().join("new/source/local/repo/foo");
+        std::fs::create_dir_all(&skill).unwrap();
+        std::fs::write(skill.join("SKILL.md"), "body").unwrap();
+
+        app.sync_config(config_at(tmp.path(), "new"));
+
+        assert_eq!(app.skills_dir, tmp.path().join("new/skills"));
+        assert_eq!(app.source_dir, tmp.path().join("new/source"));
+        assert_eq!(app.groups.len(), 1);
+        assert!(app.background_task.is_none(), "no pull on a path change");
+    }
 
     #[test]
     fn row_leaf_key_maps_leaves_and_skips_headers() {

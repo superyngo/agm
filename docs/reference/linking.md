@@ -13,7 +13,7 @@ How AGM decides what a **Link** is, checks it, creates it, and removes it. Defin
 `platform.rs` is the only module that knows the difference; everything above it passes an
 `is_dir: bool` and calls `platform::link_dir` / `link_file` / `remove_link` / `is_dir_link` /
 `read_dir_link_target` / `same_file`. On Windows both link kinds require the target to exist
-first. `platform::check_link_capability` can probe the system's ability to create links.
+first.
 
 Consequence of the Windows file strategy: a hardlinked **Prompt** is indistinguishable from a
 regular file by path inspection, so file-link checks fall back to comparing file identity

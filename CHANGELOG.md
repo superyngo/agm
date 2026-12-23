@@ -24,6 +24,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - fix: the Tool Manager no longer shows `✓` when a migration or copy-back failed; toggling a feature or a whole tool shows how many failed (B66)
 - fix: with the central prompt missing, the Tool Manager leaves the tool's prompt location as it is instead of creating a dangling link or removing a `wrong` one (B84)
 - docs: close BACKLOG B57, B58, B63, B65, B66 and B84, open B85 (relative links inside a migrated skill), archive six older Done rows
+- fix: saving from the Tool Manager keeps a symlinked `config.toml` a symlink and keeps edits made elsewhere; an invalid config is left alone and no link is touched (B68)
+- fix: a central path changed on the Tool tab is used by the Source tab as soon as you switch to it (B67)
+- fix: a source typed in the add prompt is kept when an update is still running (B79)
+- fix: `local` and `agm_tools` are refused as source names, in any letter case; use `-n <name>` to add a folder or repo called that (B64)
+- fix: `agm source update` still tries every repo but now exits 1 when a pull failed (B69)
+- fix: a failed skill install keeps the Blocklist entry, so updates still skip that skill (B76)
+- fix: the preload count covers the whole description when it starts with `>-`, `|-` or similar (B77)
+- fix: adding a repo that is already there and has nothing to install no longer says "Clone removed" (B78)
+- fix: the terminal is restored when the TUI ends with an error, for example with redirected input on macOS (B80)
+- chore: remove the unused `check_link_capability`, `spawn_with` and `OperationResult`, the tests that covered only them, and a stale comment (B81)
+- docs: `cli.md` and `sources.md` match the code (commands, `ssh://` and `git://` URLs, when pruning runs); `AGENTS.md` names the installed guide version (B82)
+- docs: add the MIT licence and fix the README install commands: real repository name, and the install script's current file name (B83)
+- chore: `cargo update`; `cargo audit` no longer reports vulnerabilities
+- docs: close BACKLOG B64, B67–B69 and B76–B83, archive older Done rows
+- test: compare the saved path, not its separators, so the config test passes on Windows
 
 ### 2026-12-17
 

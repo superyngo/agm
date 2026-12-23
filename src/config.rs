@@ -96,24 +96,24 @@ impl Config {
         Ok(toml::from_str(&content)?)
     }
 
-    pub fn save(&self) -> anyhow::Result<()> {
-        self.save_to(&Self::config_path())
-    }
-
     pub fn save_to(&self, path: &std::path::Path) -> anyhow::Result<()> {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        let content = toml::to_string_pretty(self)?;
-        // Atomic write: temp file in the same directory, then rename.
+        Ok(Self::write_text(path, &toml::to_string_pretty(self)?)?)
+    }
+
+    /// Atomic write: temp file in the same directory, then rename. A symlinked
+    /// config is written at its real location, so the symlink stays.
+    pub(crate) fn write_text(path: &std::path::Path, content: &str) -> std::io::Result<()> {
+        let path = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
         let staged = path.with_extension("toml.agm-tmp");
-        if let Err(e) =
-            std::fs::write(&staged, content).and_then(|_| std::fs::rename(&staged, path))
-        {
+        let written =
+            std::fs::write(&staged, content).and_then(|_| std::fs::rename(&staged, &path));
+        if written.is_err() {
             let _ = std::fs::remove_file(&staged);
-            return Err(e.into());
         }
-        Ok(())
+        written
     }
 
     pub fn default_config() -> Self {
@@ -422,6 +422,23 @@ mod tests {
         assert!(parsed.tools.contains_key("agy"));
         assert!(parsed.tools.contains_key("opencode"));
         assert!(parsed.tools.contains_key("pi"));
+    }
+
+    #[test]
+    fn saving_through_a_symlink_keeps_the_symlink() {
+        if !cfg!(unix) {
+            return; // creating a symlink needs a privilege on Windows
+        }
+        let tmp = tempfile::tempdir().unwrap();
+        let real = tmp.path().join("dotfiles.toml");
+        let link = tmp.path().join("config.toml");
+        std::fs::write(&real, "").unwrap();
+        crate::platform::link_file(&real, &link).unwrap();
+
+        Config::default_config().save_to(&link).unwrap();
+
+        assert!(link.symlink_metadata().unwrap().is_symlink());
+        assert!(std::fs::read_to_string(&real).unwrap().contains("claude"));
     }
 
     #[test]

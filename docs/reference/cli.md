@@ -31,7 +31,7 @@ default handling.
 | `agm tool status` | no | Print the status table. |
 | `agm source` | TUI | Open the **Shell** on the **Source Manager** tab. See [tui.md](tui.md). |
 | `agm source add <source> [-n\|--name <name>] [--all]` | prompts | Add a **Source** from a URL, `user/repo` shorthand, or local path. |
-| `agm source update` | no | `git pull` every repo **Source**, then re-sync links. |
+| `agm source update` | no | `git pull` every repo **Source**, then re-sync links. Every repo is tried; exits 1 if any pull failed. |
 | `agm source list` | no | List every **Source** with its **Item**s. |
 | `agm source del <target> [--yes]` | no | Delete a **Source** by directory name or repo URL. Content migrated from a **Tool** (`agm_tools/<tool key>`) may be the only copy, so it is refused without `--yes`. |
 | `agm source rename <old> <new>` | no | Rename a **Source** directory and relink its installed **Item**s. |
@@ -46,7 +46,7 @@ run `agm init` on the spot instead of just erroring — see [config.md](config.m
 
 Order of work in `main.rs` `link_all`:
 
-1. Prune broken **Skill** and **Agent** links from the **Central store**.
+1. Prune broken **Skill**, **Agent** and **Command** links from the **Central store**.
 2. Print the globally disabled **Feature** list, if any.
 3. For every installed **Tool**, in **Tool key** order: link `prompt`, `skills`, `agents`, then
    `commands` (the `FEATURES` table in `main.rs`). A failure in one **Tool** is reported and the
@@ -87,10 +87,11 @@ content. The **Tool Manager** unlinks with the same semantics (`linker::detach_c
    `https://github.com/user/repo`; anything else treated as a local path.
 2. URL → `clone_or_pull` into `source/<name>`; local path → `add_local_copy` into
    `source/local/<name>`. `-n/--name` overrides the derived directory name and is validated by
-   `validate_source_name` (rejects empty, `.`, `..`, and names containing `/` or `\`).
+   `validate_source_name` (rejects empty, `.`, `..`, names containing `/` or `\`,
+   and the reserved names `local` and `agm_tools` in any letter case).
 3. Discovered **Skill**s are offered for install: one skill installs directly, several show a
-   multi-select, `--all` installs everything without prompting. Any discovered **Agent**s in the
-   source are installed automatically without prompting.
+   multi-select, `--all` installs everything without prompting. Any discovered **Agent**s and
+   **Command**s in the source are installed automatically without prompting.
 
 Git progress is streamed line by line through `CloneProgress::GitLine`; git output is piped, not
 inherited, so it never corrupts the display.
