@@ -46,7 +46,7 @@ run `agm init` on the spot instead of just erroring — see [config.md](config.m
 
 Order of work in `main.rs` `link_all`:
 
-1. Prune broken **Skill** and **Agent** links from the **Central store**.
+1. Prune broken **Skill**, **Agent** and **Command** links from the **Central store**.
 2. Print the globally disabled **Feature** list, if any.
 3. For every installed **Tool**, in **Tool key** order: link `prompt`, `skills`, `agents`, then
    `commands` (the `FEATURES` table in `main.rs`). A failure in one **Tool** is reported and the
@@ -90,8 +90,8 @@ content. The **Tool Manager** unlinks with the same semantics (`linker::detach_c
    `validate_source_name` (rejects empty, `.`, `..`, names containing `/` or `\`,
    and the reserved names `local` and `agm_tools` in any letter case).
 3. Discovered **Skill**s are offered for install: one skill installs directly, several show a
-   multi-select, `--all` installs everything without prompting. Any discovered **Agent**s in the
-   source are installed automatically without prompting.
+   multi-select, `--all` installs everything without prompting. Any discovered **Agent**s and
+   **Command**s in the source are installed automatically without prompting.
 
 Git progress is streamed line by line through `CloneProgress::GitLine`; git output is piped, not
 inherited, so it never corrupts the display.

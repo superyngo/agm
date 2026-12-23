@@ -72,14 +72,14 @@ clears the entry. Skills are stored under their bare name; agents and commands a
 ## `prune_broken_*`
 
 Each of `skills/`, `agents/`, `commands/` can be swept for links whose target no longer exists;
-the count of removed links is returned. Pruning runs at the start of `agm tool link` (skills and
-agents) and `agm source list`/`update` (all three).
+the count of removed links is returned. All three are pruned at the start of `agm tool link`
+and `agm source list`, and at the end of `agm source update`.
 
 ## Add a source
 
 | Input | Path taken | Lands in |
 |---|---|---|
-| `https://…`, `http://…`, `git@…` | `clone_or_pull` | `source/<repo name>/` |
+| `https://…`, `http://…`, `ssh://…`, `git://…`, `git@…` | `clone_or_pull` | `source/<repo name>/` |
 | `user/repo` | rewritten to `https://github.com/user/repo`, then `clone_or_pull` | `source/repo/` |
 | anything else | `add_local_copy` | `source/local/<dir name>/` |
 
@@ -90,7 +90,7 @@ agents) and `agm source list`/`update` (all three).
   it pulls instead, reporting `CloneAction::Clone` or `Pull`. Git stdout/stderr are **piped and
   forwarded as `CloneProgress::GitLine` events**, never inherited, so a TUI's display is never
   corrupted — pinned by `tests/source_ops.rs::clone_or_pull_routes_errors_through_callback_not_stdout`.
-- `add_local_copy` **scans before copying** and errors if the directory contains no **Skill**;
+- `add_local_copy` **scans before copying** and errors if the directory contains no **Item**;
   the original directory is left untouched. It refuses a directory that contains `source/` itself.
   When the copy fails (a broken symlink, a symlink loop, an unreadable file) the partial copy is
   removed and the error names the path.

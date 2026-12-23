@@ -33,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - fix: adding a repo that is already there and has nothing to install no longer says "Clone removed" (B78)
 - fix: the terminal is restored when the TUI ends with an error, for example with redirected input on macOS (B80)
 - chore: remove the unused `check_link_capability`, `spawn_with` and `OperationResult`, the tests that covered only them, and a stale comment (B81)
+- docs: `cli.md` and `sources.md` match the code (commands, `ssh://` and `git://` URLs, when pruning runs); `AGENTS.md` names the installed guide version (B82)
 
 ### 2026-12-17
 
