@@ -1268,10 +1268,7 @@ fn migrate_md_dir_quiet(
             }
             let fname = e.file_name().to_string_lossy().to_string();
             // Skip the tool's prompt file and common non-agent files
-            if !prompt_filename.is_empty() && fname == prompt_filename {
-                return false;
-            }
-            true
+            prompt_filename.is_empty() || fname != prompt_filename
         })
         .collect();
 
