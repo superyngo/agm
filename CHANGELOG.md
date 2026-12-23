@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - fix: `local` and `agm_tools` are refused as source names, in any letter case; use `-n <name>` to add a folder or repo called that (B64)
 - fix: `agm source update` still tries every repo but now exits 1 when a pull failed (B69)
 - fix: a failed skill install keeps the Blocklist entry, so updates still skip that skill (B76)
+- fix: the preload count covers the whole description when it starts with `>-`, `|-` or similar (B77)
 
 ### 2026-12-17
 

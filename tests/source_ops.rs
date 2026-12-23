@@ -79,6 +79,19 @@ fn preload_block_scalar() {
 }
 
 #[test]
+fn preload_block_scalar_with_modifiers() {
+    for marker in [">-", "|-", ">+", "|2"] {
+        let d = tempdir().unwrap();
+        write(
+            d.path(),
+            "SKILL.md",
+            &format!("---\nname: foo\ndescription: {marker}\n  line one\n  line two\n---\n"),
+        );
+        assert_eq!(skill_preload_chars(d.path()), 3 + 17, "{marker}");
+    }
+}
+
+#[test]
 fn preload_no_frontmatter() {
     let d = tempdir().unwrap();
     let skill = d.path().join("s");

@@ -1564,8 +1564,9 @@ fn extract_key_value_chars(lines: &[&str], key: &str) -> usize {
         }
         let rest = &line[prefix.len()..];
         let rest_trim = rest.trim();
-        if rest_trim == "|" || rest_trim == ">" {
-            // Block scalar — collect subsequent indented lines
+        let modifiers = rest_trim.strip_prefix(['|', '>']);
+        if modifiers.is_some_and(|m| m.chars().all(|c| matches!(c, '-' | '+' | '1'..='9'))) {
+            // Block scalar (`|`, `>-`, `|2`, …) — collect subsequent indented lines
             let mut acc = String::new();
             for cont in &lines[i + 1..] {
                 if cont.trim().is_empty() {
