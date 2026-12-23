@@ -271,3 +271,75 @@ fn unlink_leaves_links_that_point_elsewhere() {
     );
     assert!(!skills.join("new").exists());
 }
+
+/// Names in the central `kind` directory, sorted.
+fn store_items(home: &Path, kind: &str) -> Vec<String> {
+    names_in(&home.join(".local/share/agm").join(kind))
+}
+
+fn names_in(dir: &Path) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    names
+}
+
+/// Directories that migration set aside because something was left in them.
+fn set_aside(tool_dir: &Path) -> Vec<String> {
+    let mut names = names_in(tool_dir);
+    names.retain(|n| n.contains(".agm-"));
+    names
+}
+
+#[test]
+fn unlink_then_link_does_not_import_the_copies_again() {
+    let home = setup();
+    let h = home.path();
+    fs::create_dir_all(h.join(".codex")).unwrap();
+    write(&h.join(".claude/skills/foo/SKILL.md"), "foo-skill");
+    write(&h.join(".claude/skills/foo/scripts/run.sh"), "run");
+    write(&h.join(".claude/agents/reviewer.md"), "agent-body");
+    write(&h.join(".claude/commands/deploy.md"), "cmd-body");
+    agm(h).args(["tool", "link"]).assert().success();
+
+    for _ in 0..3 {
+        agm(h).args(["tool", "unlink"]).assert().success();
+        agm(h).args(["tool", "link"]).assert().success();
+    }
+
+    assert_eq!(store_items(h, "skills"), ["foo"]);
+    assert_eq!(store_items(h, "agents"), ["reviewer.md"]);
+    assert_eq!(store_items(h, "commands"), ["deploy.md"]);
+    assert_eq!(set_aside(&h.join(".claude")), [""; 0]);
+    assert_eq!(set_aside(&h.join(".codex")), [""; 0]);
+}
+
+#[test]
+fn link_still_imports_a_copy_edited_after_unlink() {
+    let home = setup();
+    let h = home.path();
+    write(&h.join(".claude/skills/foo/SKILL.md"), "foo-skill");
+    write(&h.join(".claude/agents/reviewer.md"), "agent-body");
+    agm(h).args(["tool", "link"]).assert().success();
+    agm(h).args(["tool", "unlink"]).assert().success();
+    write(&h.join(".claude/skills/foo/extra.md"), "added-file");
+    write(&h.join(".claude/agents/reviewer.md"), "agent-edited");
+    agm(h).args(["tool", "link"]).assert().success();
+
+    assert_eq!(store_items(h, "skills"), ["claude_foo", "foo"]);
+    assert_eq!(
+        store_items(h, "agents"),
+        ["claude_reviewer.md", "reviewer.md"]
+    );
+    let store = h.join(".local/share/agm");
+    assert_eq!(
+        fs::read_to_string(store.join("skills/claude_foo/extra.md")).unwrap(),
+        "added-file"
+    );
+    assert_eq!(
+        fs::read_to_string(store.join("agents/claude_reviewer.md")).unwrap(),
+        "agent-edited"
+    );
+}

@@ -121,6 +121,9 @@ When `agm tool link` finds real content where a **Skill** link belongs, `migrate
 moves it into `source/agm_tools/<tool key>/` and links the migrated skills into the **Central
 store**. `agents/` and `commands/` use `migrate_agents_dir_quiet` / `migrate_commands_dir_quiet`,
 which skip the tool's `prompt_filename` so a `CLAUDE.md` is never adopted as an **Agent**.
+An item the **Central store** already has under the same name with the same content (typically
+the copy left by `agm tool unlink`) is not imported: the tool's copy is removed and the store's
+one is used. An item with the same name but different content is imported as `<tool key>_<name>`.
 `migrate_feature_dir` is the single entry point used by both the CLI and the **Tool Manager**.
 All return `(count, messages)` rather than printing. Afterwards `finish_migration_dir` removes the
 tool's directory only if it is empty; otherwise it is renamed to `<dir>.agm-<timestamp>.bak` so

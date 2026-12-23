@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - fix: unlink removes only links that point at the configured store. `agm tool unlink` now leaves links marked `wrong`, and on Windows real prompt files, in place instead of overwriting them with a copy (B59)
 - fix: on Windows, installed agents and commands show as installed instead of `Conflict`, so they can be uninstalled and are cleaned up with their source (B60)
 - docs: close BACKLOG B56 and B59–B62, open B84 (Tool Manager can still create a dangling prompt link), archive five older Done rows
+- fix: `agm tool link` after `agm tool unlink` no longer imports the copied-back skills, agents and commands again under `<tool>_<name>`; a copy identical to the store's item is dropped, an edited one is still imported (B57)
 
 ### 2026-12-17
 

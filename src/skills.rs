@@ -1158,6 +1158,59 @@ pub fn finish_migration_dir(dir: &Path, msgs: &mut Vec<String>) -> anyhow::Resul
     Ok(())
 }
 
+/// Do `a` and `b` (files, or directory trees with links followed) hold the same content?
+/// Anything that cannot be read counts as different, so it is never taken for a copy.
+fn same_content(a: &Path, b: &Path) -> bool {
+    same_content_depth(a, b, 0)
+}
+
+fn same_content_depth(a: &Path, b: &Path, depth: usize) -> bool {
+    // Guards against symlink cycles.
+    if depth > 32 {
+        return false;
+    }
+    let (Ok(ma), Ok(mb)) = (fs::metadata(a), fs::metadata(b)) else {
+        return false;
+    };
+    if ma.is_file() && mb.is_file() {
+        return ma.len() == mb.len()
+            && matches!((fs::read(a), fs::read(b)), (Ok(x), Ok(y)) if x == y);
+    }
+    if !ma.is_dir() || !mb.is_dir() {
+        return false;
+    }
+    let names = |dir: &Path| -> Option<std::collections::BTreeSet<_>> {
+        fs::read_dir(dir)
+            .ok()?
+            .map(|e| e.ok().map(|e| e.file_name()))
+            .collect()
+    };
+    let (Some(na), Some(mut nb)) = (names(a), names(b)) else {
+        return false;
+    };
+    // Unlink copies skip broken links (`copy_dir_resolved`), so the store may have extra ones.
+    nb.retain(|n| na.contains(n) || b.join(n).exists());
+    na == nb
+        && na
+            .iter()
+            .all(|n| same_content_depth(&a.join(n), &b.join(n), depth + 1))
+}
+
+/// Remove a tool's item whose content the store already has. Only a link, or a copy that
+/// really lives in the tool's directory (`root`, canonical), is removed; an item reached
+/// through a linked parent directory belongs to someone else and stays.
+fn drop_store_copy(item: &Path, root: &Path) -> std::io::Result<()> {
+    if item.symlink_metadata()?.is_symlink() || platform::is_dir_link(item) {
+        platform::remove_link(item)
+    } else if !fs::canonicalize(item)?.starts_with(root) {
+        Ok(())
+    } else if item.is_dir() {
+        fs::remove_dir_all(item)
+    } else {
+        fs::remove_file(item)
+    }
+}
+
 /// Migrate a tool's skills directory to the agm store (TUI-safe).
 /// Moves skills from `skills_link` into `tool_skills_target` (under source_dir/agm_tools/{tool}/),
 /// then creates agm links pointing to the migrated locations.
@@ -1175,9 +1228,16 @@ pub fn migrate_tool_dir_quiet(
     fs::create_dir_all(agm_skills)?;
 
     let discovered = scan_skills(skills_link);
+    let root = fs::canonicalize(skills_link)?;
     let mut migrated = 0;
 
     for (name, skill_path) in &discovered {
+        if same_content(skill_path, &agm_skills.join(name)) {
+            msgs.push(format!("  skill '{}' already in agm, unchanged", name));
+            drop_store_copy(skill_path, &root)
+                .with_context(|| format!("Failed to remove the copy of skill '{}'", name))?;
+            continue;
+        }
         let effective_name = if !agm_skills.join(name).exists() {
             name.clone()
         } else {
@@ -1259,6 +1319,7 @@ fn migrate_md_dir_quiet(
     fs::create_dir_all(tool_agents_target)?;
     fs::create_dir_all(agm_agents)?;
 
+    let root = fs::canonicalize(agents_link)?;
     let mut migrated = 0;
     let entries: Vec<_> = fs::read_dir(agents_link)?
         .filter_map(|e| e.ok())
@@ -1277,6 +1338,18 @@ fn migrate_md_dir_quiet(
         let file_name = entry.file_name();
         let name = file_name.to_string_lossy().to_string();
         let src = entry.path();
+
+        if same_content(&src, &agm_agents.join(&name)) {
+            msgs.push(format!(
+                "  {} '{}' already in agm, unchanged",
+                kind.label(),
+                name
+            ));
+            drop_store_copy(&src, &root).with_context(|| {
+                format!("Failed to remove the copy of {} '{}'", kind.label(), name)
+            })?;
+            continue;
+        }
 
         let effective_name = if !agm_agents.join(&name).exists() {
             name.clone()
