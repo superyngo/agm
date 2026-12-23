@@ -134,4 +134,4 @@ Windows). A non-zero editor exit becomes the error `Editor exited with error`.
 
 `tests/cli.rs` pins the command surface: `help_shows_tool_subcommands`,
 `help_shows_source_subcommands`, `source_add_help_has_name_flag`, `old_short_flags_rejected`,
-`source_del_parses`, `invalid_name_rejected_locally`.
+`source_del_without_sources_fails`, `source_add_rejects_an_invalid_name`.

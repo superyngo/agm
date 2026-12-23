@@ -39,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - chore: `cargo update`; `cargo audit` no longer reports vulnerabilities
 - docs: close BACKLOG B64, B67–B69 and B76–B83, archive older Done rows
 - test: compare the saved path, not its separators, so the config test passes on Windows
+- test: run `tests/cli.rs` on a throwaway home instead of the developer's own (part of B72)
 
 ### 2026-12-17
 
