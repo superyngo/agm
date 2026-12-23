@@ -90,7 +90,9 @@ agents) and `agm source list`/`update` (all three).
   forwarded as `CloneProgress::GitLine` events**, never inherited, so a TUI's display is never
   corrupted — pinned by `tests/source_ops.rs::clone_or_pull_routes_errors_through_callback_not_stdout`.
 - `add_local_copy` **scans before copying** and errors if the directory contains no **Skill**;
-  the original directory is left untouched.
+  the original directory is left untouched. It refuses a directory that contains `source/` itself.
+  When the copy fails (a broken symlink, a symlink loop, an unreadable file) the partial copy is
+  removed and the error names the path.
 
 ## Update
 

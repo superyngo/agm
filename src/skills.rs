@@ -886,6 +886,16 @@ pub fn add_local_copy(
         );
     }
 
+    if let (Ok(store), Ok(src)) = (fs::canonicalize(source_dir), fs::canonicalize(source)) {
+        if store.starts_with(&src) {
+            anyhow::bail!(
+                "{} contains AGM's source directory ({}), so it cannot be copied into it",
+                source.display(),
+                contract_tilde(source_dir)
+            );
+        }
+    }
+
     on_progress(CloneProgress::Start {
         name: name.clone(),
         url: source.display().to_string(),
@@ -893,7 +903,17 @@ pub fn add_local_copy(
     });
 
     fs::create_dir_all(dest.parent().unwrap())?;
-    copy_dir_recursive(source, &dest)?;
+    if let Err(e) = copy_dir_recursive(source, &dest, &mut Vec::new()) {
+        // `dest` did not exist before, so this removes only the partial copy.
+        if let Err(re) = fs::remove_dir_all(&dest) {
+            return Err(e.context(format!(
+                "Partial copy left at {} ({})",
+                contract_tilde(&dest),
+                re
+            )));
+        }
+        return Err(e);
+    }
 
     on_progress(CloneProgress::Done {
         name: name.clone(),
@@ -1106,18 +1126,27 @@ pub fn delete_source(
 }
 
 /// Recursively copy a directory tree. Preserves regular files and subdirectories.
-fn copy_dir_recursive(src: &Path, dst: &Path) -> anyhow::Result<()> {
+/// `parents` holds the real paths of the directories being copied, to stop at a link loop.
+fn copy_dir_recursive(src: &Path, dst: &Path, parents: &mut Vec<PathBuf>) -> anyhow::Result<()> {
+    let failed = || format!("Failed to copy {}", src.display());
+    let real = fs::canonicalize(src).with_context(failed)?;
+    if parents.contains(&real) {
+        anyhow::bail!("{} links back to a directory above it", src.display());
+    }
+    parents.push(real);
     fs::create_dir_all(dst)?;
-    for entry in fs::read_dir(src)? {
+    for entry in fs::read_dir(src).with_context(failed)? {
         let entry = entry?;
         let src_path = entry.path();
         let dst_path = dst.join(entry.file_name());
         if src_path.is_dir() {
-            copy_dir_recursive(&src_path, &dst_path)?;
+            copy_dir_recursive(&src_path, &dst_path, parents)?;
         } else {
-            fs::copy(&src_path, &dst_path)?;
+            fs::copy(&src_path, &dst_path)
+                .with_context(|| format!("Failed to copy {}", src_path.display()))?;
         }
     }
+    parents.pop();
     Ok(())
 }
 

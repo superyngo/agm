@@ -396,6 +396,10 @@ fn link_keeps_symlinked_items_working() {
     );
 }
 
+fn stderr(a: &assert_cmd::assert::Assert) -> String {
+    String::from_utf8_lossy(&a.get_output().stderr).into_owned()
+}
+
 /// `ln -s`, run as a command so the tests need no platform-specific code.
 fn symlink(target: &str, link: &Path) {
     let status = std::process::Command::new("ln")
@@ -404,4 +408,54 @@ fn symlink(target: &str, link: &Path) {
         .status()
         .unwrap();
     assert!(status.success());
+}
+
+#[test]
+fn a_failed_local_add_leaves_nothing_behind() {
+    // Creating symlinks needs a privilege on Windows; the copy logic itself is shared.
+    if !cfg!(unix) {
+        return;
+    }
+    for (target, bad, expected) in [
+        ("missing-target", "proj/broken", "broken"),
+        ("..", "proj/sk/loop", "loop"),
+    ] {
+        let home = setup();
+        let h = home.path();
+        write(&h.join("proj/sk/SKILL.md"), "body");
+        symlink(target, &h.join(bad));
+        let proj = h.join("proj");
+        let add = |ok: bool| {
+            let mut c = agm(h);
+            let a = c.args(["source", "add", "--all"]).arg(&proj).assert();
+            if ok {
+                a.success();
+            } else {
+                let err = stderr(&a.failure());
+                assert!(err.contains(expected), "{err}");
+            }
+        };
+
+        add(false);
+        assert_eq!(
+            names_in(&h.join(".local/share/agm/source/local")),
+            [""; 0],
+            "{bad}"
+        );
+
+        fs::remove_file(h.join(bad)).unwrap();
+        add(true);
+        assert_eq!(store_items(h, "skills"), ["sk"]);
+    }
+}
+
+#[test]
+fn adding_a_directory_that_contains_the_store_is_refused() {
+    let home = setup();
+    let h = home.path();
+    write(&h.join("sk/SKILL.md"), "body");
+    let a = agm(h).args(["source", "add", "--all"]).arg(h).assert();
+    let err = stderr(&a.failure());
+    assert!(err.contains("contains AGM's source directory"), "{err}");
+    assert!(!h.join(".local/share/agm/source/local").exists());
 }
