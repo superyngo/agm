@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - chore: remove the unused `check_link_capability`, `spawn_with` and `OperationResult`, the tests that covered only them, and a stale comment (B81)
 - docs: `cli.md` and `sources.md` match the code (commands, `ssh://` and `git://` URLs, when pruning runs); `AGENTS.md` names the installed guide version (B82)
 - docs: add the MIT licence and fix the README install commands: real repository name, and the install script's current file name (B83)
+- chore: `cargo update`; `cargo audit` no longer reports vulnerabilities
 
 ### 2026-12-17
 
