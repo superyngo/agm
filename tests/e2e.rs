@@ -141,3 +141,16 @@ fn link_creates_missing_parent_of_nested_feature_dir() {
     assert!(fs::symlink_metadata(h.join(".gemini/config/skills")).is_ok());
     assert!(fs::symlink_metadata(h.join(".gemini/config/agents")).is_ok());
 }
+
+/// The prompt is a real file that AGM never linked. On Windows a link is a hardlink, which
+/// looks like a plain file, so this must be told apart by file identity.
+#[test]
+fn unlink_leaves_a_never_linked_prompt_alone() {
+    let home = setup();
+    let h = home.path();
+    write(&h.join(".local/share/agm/prompts/MASTER.md"), "central");
+    let prompt = h.join(".claude/CLAUDE.md");
+    write(&prompt, "my-own-prompt");
+    agm(h).args(["tool", "unlink"]).assert().success();
+    assert_eq!(fs::read_to_string(&prompt).unwrap(), "my-own-prompt");
+}

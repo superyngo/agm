@@ -2169,6 +2169,51 @@ mod tests {
     }
 
     #[test]
+    fn installed_agents_and_commands_are_recognised_and_removed_with_their_source() {
+        let dir = tempfile::tempdir().unwrap();
+        let source_dir = dir.path().join("source");
+        let store = |n: &str| dir.path().join(n);
+        let (skills, agents, commands) = (store("skills"), store("agents"), store("commands"));
+        let agent = source_dir.join("repo/agents/helper.md");
+        let command = source_dir.join("repo/commands/deploy.md");
+        for p in [&agent, &command] {
+            fs::create_dir_all(p.parent().unwrap()).unwrap();
+            fs::write(p, "# body").unwrap();
+        }
+        install_agent("helper", &agent, &agents).unwrap();
+        install_command("deploy", &command, &commands).unwrap();
+
+        let groups = scan_all_sources(&source_dir, &skills, &agents, &commands);
+        let group = groups.iter().find(|g| g.name == "repo").unwrap();
+        assert_eq!(
+            group.agents[0].install_status,
+            SkillInstallStatus::Installed
+        );
+        assert_eq!(
+            group.commands[0].install_status,
+            SkillInstallStatus::Installed
+        );
+
+        delete_source(group, &skills, &agents, &commands).unwrap();
+        assert!(agents.join("helper.md").symlink_metadata().is_err());
+        assert!(commands.join("deploy.md").symlink_metadata().is_err());
+    }
+
+    #[test]
+    fn a_different_file_with_the_same_name_is_a_conflict() {
+        let dir = tempfile::tempdir().unwrap();
+        let source = dir.path().join("source.md");
+        let agents = dir.path().join("agents");
+        fs::create_dir(&agents).unwrap();
+        fs::write(&source, "same").unwrap();
+        fs::write(agents.join("helper.md"), "same").unwrap();
+        assert_eq!(
+            check_agent_install_status("helper", &source, &agents),
+            SkillInstallStatus::Conflict
+        );
+    }
+
+    #[test]
     fn test_scan_agents() {
         let tmp = TempDir::new().unwrap();
         let repo = tmp.path().join("my-repo");
