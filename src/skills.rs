@@ -1076,13 +1076,12 @@ pub fn clone_or_pull(
         && scan_agents(&repo_path).is_empty()
         && scan_commands(&repo_path).is_empty()
     {
+        let mut note = "";
         if action == CloneAction::Clone {
             let _ = fs::remove_dir_all(&repo_path);
+            note = " Clone removed.";
         }
-        anyhow::bail!(
-            "No skills, agents or commands found in {}. Clone removed.",
-            url
-        );
+        anyhow::bail!("No skills, agents or commands found in {}.{}", url, note);
     }
     Ok((repo_path, skills))
 }
