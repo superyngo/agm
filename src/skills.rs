@@ -1200,7 +1200,7 @@ fn same_content_depth(a: &Path, b: &Path, depth: usize) -> bool {
 /// really lives in the tool's directory (`root`, canonical), is removed; an item reached
 /// through a linked parent directory belongs to someone else and stays.
 fn drop_store_copy(item: &Path, root: &Path) -> std::io::Result<()> {
-    if item.symlink_metadata()?.is_symlink() || platform::is_dir_link(item) {
+    if is_link(item) {
         platform::remove_link(item)
     } else if !fs::canonicalize(item)?.starts_with(root) {
         Ok(())
@@ -1209,6 +1209,39 @@ fn drop_store_copy(item: &Path, root: &Path) -> std::io::Result<()> {
     } else {
         fs::remove_file(item)
     }
+}
+
+fn is_link(path: &Path) -> bool {
+    platform::is_dir_link(path) || path.symlink_metadata().is_ok_and(|m| m.is_symlink())
+}
+
+/// Put a tool's item at `dest` in the store. `root` is the tool's directory (canonical).
+/// An item that really lives outside `root` is linked, never moved: it is not the tool's to
+/// move, and a relative link would dangle at its new place. A link to something inside `root`
+/// is replaced by a copy, because its target is about to move too.
+fn move_into_store(item: &Path, dest: &Path, root: &Path) -> anyhow::Result<()> {
+    if is_link(dest) && !dest.exists() {
+        platform::remove_link(dest)?;
+    }
+    let real = fs::canonicalize(item)?;
+    let linked = is_link(item);
+    if !real.starts_with(root) {
+        if real.is_dir() {
+            platform::link_dir(&real, dest)?;
+        } else {
+            platform::link_file(&real, dest)?;
+        }
+    } else if !linked {
+        fs::rename(item, dest)?;
+    } else if real.is_dir() {
+        copy_dir_resolved(&real, dest)?;
+    } else {
+        fs::copy(&real, dest)?;
+    }
+    if linked {
+        platform::remove_link(item)?;
+    }
+    Ok(())
 }
 
 /// Migrate a tool's skills directory to the agm store (TUI-safe).
@@ -1227,7 +1260,9 @@ pub fn migrate_tool_dir_quiet(
     fs::create_dir_all(tool_skills_target)?;
     fs::create_dir_all(agm_skills)?;
 
-    let discovered = scan_skills(skills_link);
+    let mut discovered = scan_skills(skills_link);
+    // Links first, while the items they may point at are still in place.
+    discovered.sort_by_key(|(_, path)| !is_link(path));
     let root = fs::canonicalize(skills_link)?;
     let mut migrated = 0;
 
@@ -1255,7 +1290,7 @@ pub fn migrate_tool_dir_quiet(
         if dest.exists() {
             msgs.push(format!("  {} already in store, re-linking", effective_name));
         } else {
-            fs::rename(skill_path, &dest)
+            move_into_store(skill_path, &dest, &root)
                 .with_context(|| format!("Failed to move skill '{}' to store", effective_name))?;
         }
 
@@ -1321,7 +1356,7 @@ fn migrate_md_dir_quiet(
 
     let root = fs::canonicalize(agents_link)?;
     let mut migrated = 0;
-    let entries: Vec<_> = fs::read_dir(agents_link)?
+    let mut entries: Vec<_> = fs::read_dir(agents_link)?
         .filter_map(|e| e.ok())
         .filter(|e| {
             let p = e.path();
@@ -1333,6 +1368,8 @@ fn migrate_md_dir_quiet(
             prompt_filename.is_empty() || fname != prompt_filename
         })
         .collect();
+    // Links first, while the items they may point at are still in place.
+    entries.sort_by_key(|e| !is_link(&e.path()));
 
     for entry in &entries {
         let file_name = entry.file_name();
@@ -1371,7 +1408,7 @@ fn migrate_md_dir_quiet(
         if dest.exists() {
             msgs.push(format!("  {} already in store, re-linking", effective_name));
         } else {
-            fs::rename(&src, &dest).with_context(|| {
+            move_into_store(&src, &dest, &root).with_context(|| {
                 format!(
                     "Failed to move {} '{}' to store",
                     kind.label(),

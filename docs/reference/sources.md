@@ -124,6 +124,9 @@ which skip the tool's `prompt_filename` so a `CLAUDE.md` is never adopted as an 
 An item the **Central store** already has under the same name with the same content (typically
 the copy left by `agm tool unlink`) is not imported: the tool's copy is removed and the store's
 one is used. An item with the same name but different content is imported as `<tool key>_<name>`.
+An item that really lives outside the tool's directory (a symlink, or anything under a symlinked
+parent) is never moved: the store links to its real location, so it breaks if that is deleted. A
+symlink to something inside the tool's directory becomes a copy.
 `migrate_feature_dir` is the single entry point used by both the CLI and the **Tool Manager**.
 All return `(count, messages)` rather than printing. Afterwards `finish_migration_dir` removes the
 tool's directory only if it is empty; otherwise it is renamed to `<dir>.agm-<timestamp>.bak` so

@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - fix: on Windows, installed agents and commands show as installed instead of `Conflict`, so they can be uninstalled and are cleaned up with their source (B60)
 - docs: close BACKLOG B56 and B59–B62, open B84 (Tool Manager can still create a dangling prompt link), archive five older Done rows
 - fix: `agm tool link` after `agm tool unlink` no longer imports the copied-back skills, agents and commands again under `<tool>_<name>`; a copy identical to the store's item is dropped, an edited one is still imported (B57)
+- fix: `agm tool link` keeps symlinked skills, agents and commands working: items that live outside the tool's directory stay there and the store links to them, instead of moving a relative link that then dangled and was pruned (B58)
 
 ### 2026-12-17
 

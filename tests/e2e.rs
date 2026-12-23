@@ -343,3 +343,65 @@ fn link_still_imports_a_copy_edited_after_unlink() {
         "agent-edited"
     );
 }
+
+#[test]
+fn link_keeps_symlinked_items_working() {
+    // Creating symlinks needs a privilege on Windows; the link logic itself is shared.
+    if !cfg!(unix) {
+        return;
+    }
+    let home = setup();
+    let h = home.path();
+    let claude = h.join(".claude");
+    write(&h.join(".agents/skills/foo/SKILL.md"), "foo-skill");
+    write(&h.join(".agents/reviewer.md"), "agent-body");
+    write(&h.join("team/bar/SKILL.md"), "bar-skill");
+    write(&claude.join("skills/real/SKILL.md"), "real-skill");
+    write(&claude.join("agents/a.md"), "a-body");
+    for (target, link) in [
+        ("../../.agents/skills/foo", "skills/foo"),
+        ("../../team", "skills/team"),
+        ("real", "skills/alias"),
+        ("../../.agents/reviewer.md", "agents/reviewer.md"),
+        ("a.md", "agents/b.md"),
+    ] {
+        symlink(target, &claude.join(link));
+    }
+
+    agm(h).args(["tool", "link"]).assert().success();
+    agm(h).args(["tool", "link"]).assert().success();
+
+    for (file, content) in [
+        ("skills/foo/SKILL.md", "foo-skill"),
+        ("skills/bar/SKILL.md", "bar-skill"),
+        ("skills/real/SKILL.md", "real-skill"),
+        ("skills/alias/SKILL.md", "real-skill"),
+        ("agents/reviewer.md", "agent-body"),
+        ("agents/a.md", "a-body"),
+        ("agents/b.md", "a-body"),
+        // Content outside the tool's directory is never moved.
+        ("../.agents/skills/foo/SKILL.md", "foo-skill"),
+        ("../.agents/reviewer.md", "agent-body"),
+        ("../team/bar/SKILL.md", "bar-skill"),
+    ] {
+        let got = fs::read_to_string(claude.join(file));
+        assert_eq!(got.ok().as_deref(), Some(content), "{file}");
+    }
+
+    // An edit at the original location shows up through the store.
+    write(&h.join(".agents/skills/foo/SKILL.md"), "foo-edited");
+    assert_eq!(
+        fs::read_to_string(claude.join("skills/foo/SKILL.md")).unwrap(),
+        "foo-edited"
+    );
+}
+
+/// `ln -s`, run as a command so the tests need no platform-specific code.
+fn symlink(target: &str, link: &Path) {
+    let status = std::process::Command::new("ln")
+        .args(["-s", target])
+        .arg(link)
+        .status()
+        .unwrap();
+    assert!(status.success());
+}
