@@ -1296,6 +1296,62 @@ fn move_into_store(item: &Path, dest: &Path, root: &Path) -> anyhow::Result<()> 
     Ok(())
 }
 
+/// Make the links inside a skill survive its move into the store. A relative link that leaves
+/// the skill would resolve from the new place: it becomes a copy when its target is in the
+/// tool's directory (`root`, canonical), which is about to move too, or else an absolute link.
+fn detach_outer_links(item: &Path, root: &Path, msgs: &mut Vec<String>) -> anyhow::Result<()> {
+    let item = fs::canonicalize(item)?;
+    let mut dirs = vec![item.clone()];
+    while let Some(dir) = dirs.pop() {
+        for entry in fs::read_dir(&dir)? {
+            let path = entry?.path();
+            if !is_link(&path) {
+                if path.is_dir() {
+                    dirs.push(path);
+                }
+                continue;
+            }
+            let Ok(real) = fs::canonicalize(&path) else {
+                continue; // already broken
+            };
+            let in_root = real.starts_with(root);
+            let relative = fs::read_link(&path).is_ok_and(|t| t.is_relative());
+            if real.starts_with(&item) || !(in_root || relative) {
+                continue;
+            }
+            if item.starts_with(&real) {
+                msgs.push(format!(
+                    "  {} links to a directory above the skill, left as it is",
+                    contract_tilde(&path)
+                ));
+                continue;
+            }
+            let mut tmp = path.clone().into_os_string();
+            tmp.push(".agm-tmp");
+            let tmp = PathBuf::from(tmp);
+            let made = match (in_root, real.is_dir()) {
+                (true, true) => copy_dir_recursive(&real, &tmp, &mut Vec::new()),
+                (true, false) => fs::copy(&real, &tmp).map(|_| ()).map_err(Into::into),
+                (false, true) => platform::link_dir(&real, &tmp).map_err(Into::into),
+                (false, false) => platform::link_file(&real, &tmp).map_err(Into::into),
+            };
+            if let Err(e) = made {
+                // Not worth failing the whole migration: say so and leave the link.
+                let _ = fs::remove_dir_all(&tmp).or_else(|_| fs::remove_file(&tmp));
+                msgs.push(format!(
+                    "  {} will not work after the move: {:#}",
+                    contract_tilde(&path),
+                    e
+                ));
+                continue;
+            }
+            platform::remove_link(&path)?;
+            fs::rename(&tmp, &path)?;
+        }
+    }
+    Ok(())
+}
+
 /// Migrate a tool's skills directory to the agm store (TUI-safe).
 /// Moves skills from `skills_link` into `tool_skills_target` (under source_dir/agm_tools/{tool}/),
 /// then creates agm links pointing to the migrated locations.
@@ -1317,6 +1373,14 @@ pub fn migrate_tool_dir_quiet(
     discovered.sort_by_key(|(_, path)| !is_link(path));
     let root = fs::canonicalize(skills_link)?;
     let mut migrated = 0;
+
+    // Before anything moves: skills may link to each other.
+    for (name, path) in &discovered {
+        if fs::canonicalize(path)?.starts_with(&root) {
+            detach_outer_links(path, &root, &mut msgs)
+                .with_context(|| format!("Failed to prepare skill '{}'", name))?;
+        }
+    }
 
     for (name, skill_path) in &discovered {
         if same_content(skill_path, &agm_skills.join(name)) {

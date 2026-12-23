@@ -44,6 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - feat: `agm source add` offers agents and commands in the same selection as skills; without a terminal, several items need `--all`
 - fix: on Windows, installed agents and commands follow their source after an update instead of keeping the old version (B75)
 - perf: scanning sources no longer runs `git` once per repo; with 40 repos `agm tool status` went from 1.0 s to 0.04 s (B73)
+- fix: `agm tool link` keeps relative links inside a migrated skill working when they lead out of the skill (B85)
 
 ### 2026-12-17
 

@@ -37,8 +37,8 @@ are the file stem, sorted alphabetically.
 
 **Source** kind is decided by directory name at the top of `source/`: `local` and `agm_tools`
 are containers whose children are the sources; every other directory is a repo source, with its
-URL read from `git remote` only where it is shown or matched (`repo_url`); a scan runs no `git`. Sources are sorted by name; a `Migrated` source is displayed as
-`agm_tools/<tool key>`.
+URL read from `git remote` only where it is shown or matched (`repo_url`); a scan runs no
+`git`. Sources are sorted by name; a `Migrated` source is displayed as `agm_tools/<tool key>`.
 
 ## Install status
 
@@ -134,6 +134,10 @@ one is used. An item with the same name but different content is imported as `<t
 An item that really lives outside the tool's directory (a symlink, or anything under a symlinked
 parent) is never moved: the store links to its real location, so it breaks if that is deleted. A
 symlink to something inside the tool's directory becomes a copy.
+Links inside a **Skill** that lead out of it follow the same rule (`detach_outer_links`): a target in
+the tool's directory is copied into the **Skill**, a relative link to somewhere else becomes absolute.
+One that leads to a directory above the **Skill**, or whose target can't be copied, is left as it is
+and reported.
 `migrate_feature_dir` is the single entry point used by both the CLI and the **Tool Manager**.
 All return `(count, messages)` rather than printing. Afterwards `finish_migration_dir` removes the
 tool's directory only if it is empty; otherwise it is renamed to `<dir>.agm-<timestamp>.bak` so

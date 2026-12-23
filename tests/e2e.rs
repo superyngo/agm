@@ -396,6 +396,50 @@ fn link_keeps_symlinked_items_working() {
     );
 }
 
+/// A skill may link to files outside its own directory; moving it must not break them.
+#[test]
+fn link_keeps_links_inside_a_migrated_skill_working() {
+    // Creating symlinks needs a privilege on Windows; the logic itself is shared.
+    if !cfg!(unix) {
+        return;
+    }
+    let home = setup();
+    let h = home.path();
+    let skills = h.join(".claude/skills");
+    write(&skills.join("foo/SKILL.md"), "foo");
+    write(&skills.join("foo/own.md"), "own");
+    write(&skills.join("a-sibling/SKILL.md"), "sibling");
+    write(&skills.join("_shared/ref.md"), "shared");
+    write(&h.join("notes/note.md"), "note 1");
+    symlink("own.md", &skills.join("foo/inner.md"));
+    symlink("../_shared", &skills.join("foo/shared"));
+    symlink("../a-sibling/SKILL.md", &skills.join("foo/sibling.md"));
+    symlink("../../../notes/note.md", &skills.join("foo/note.md"));
+    symlink("..", &skills.join("foo/up"));
+    fs::create_dir(skills.join("_looped")).unwrap();
+    symlink(".", &skills.join("_looped/self"));
+    symlink("../_looped", &skills.join("foo/looped"));
+
+    let run = agm(h).args(["tool", "link"]).assert().success();
+
+    let read = |p: &str| {
+        fs::read_to_string(skills.join("foo").join(p)).unwrap_or_else(|e| panic!("{p}: {e}"))
+    };
+    assert_eq!(read("inner.md"), "own");
+    assert_eq!(read("shared/ref.md"), "shared");
+    assert_eq!(read("sibling.md"), "sibling");
+    assert_eq!(read("note.md"), "note 1");
+    // Outside the tool's directory: still a link, not a copy that goes stale.
+    write(&h.join("notes/note.md"), "note 2");
+    assert_eq!(read("note.md"), "note 2");
+    // A link to a directory above the skill can't be copied into it: left alone and reported.
+    let out = String::from_utf8_lossy(&run.get_output().stdout).into_owned();
+    assert!(out.contains("foo/up"), "{out}");
+    // Can't be copied either: it contains a loop.
+    assert!(out.contains("foo/looped will not work"), "{out}");
+    assert!(!skills.join("foo/looped.agm-tmp").exists());
+}
+
 fn stderr(a: &assert_cmd::assert::Assert) -> String {
     String::from_utf8_lossy(&a.get_output().stderr).into_owned()
 }
