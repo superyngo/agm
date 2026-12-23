@@ -8,6 +8,7 @@ Evidence: **✅ reproduced** on `target/debug/agm` (macOS, throwaway homes) · *
 TUI cases were driven through a real pty. Line numbers are from the commit above.
 Step 1 of the action plan (H5, C1, H3, H4, M1) is fixed; H3 and H4 were reproduced on a Windows CI runner first.
 Step 2 (H1, H2, M2, M4, M5) is fixed.
+Step 3 (M3, M6, M7, M8, L1–L8, `cargo update`) is fixed; L5 was reproduced on macOS with redirected input.
 BACKLOG IDs: C1 = B56 · H1–H5 = B57–B61 · M1–M14 = B62–B75 · L1–L8 = B76–B83.
 Effort: XS < S < M < L (relative size, not time).
 

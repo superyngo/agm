@@ -56,3 +56,15 @@ Older Done rows moved verbatim from [BACKLOG.md](BACKLOG.md) (`docs.backlog-arch
 | B51 | v0.17.0 Windows release jobs failed `link_creates_missing_parent_of_nested_feature_dir`: `dirs::home_dir` ignores `HOME` on Windows, so e2e ran on the real home ([debug note](../debug/2026-11-17-windows-nested-feature-link.md)); verified by the green v0.17.1 Release Build run 44029347488 | `23e9bca` |
 | B52 | `link_migrates_existing_agents_instead_of_deleting` failed only on `i686-pc-windows-msvc` in the v0.17.0 run; same real-home cause, i686 job green in the v0.17.1 run | `23e9bca` |
 | B56 | C1: `agm tool link` deletes a prompt it cannot read (non-UTF-8 or no permission), no backup | `26b4b93` |
+| B59 | H3: unlink removes links and (Windows) plain files that are not AGM's | `6e0dcfb` |
+| B60 | H4: Windows shows installed agents/commands as `Conflict` | `6b1834e` |
+| B61 | H5: no CI on push/PR; Linux and macOS never run tests | `9a6a0d1` |
+| B62 | M1: link backs up the prompt and creates a dangling link when the central prompt is missing | `c9ec8a8` |
+| B57 | H1: unlink then link re-imports every item once per tool | `f407d12` |
+| B58 | H2: migrating a relative symlinked item leaves it dangling, then pruned | `376ca31` |
+| B63 | M2: failed local `source add` leaves a partial copy that blocks the retry | `16a3d7a` |
+| B65 | M4: CLI `source del agm_tools/<tool>` deletes the only copy without asking | `4ef4c67` |
+| B66 | M5: TUI reports success when migration or copy-back failed | `30d2712` |
+| B84 | With the central prompt missing, the Tool Manager still creates a dangling link when the tool has no prompt or a `wrong` link (found while fixing B62; by reading) | `30d2712` |
+| B64 | M3: `local` and `agm_tools` accepted as source names | `60ee125` |
+| B67 | M6: central path change in the Tool tab does not reach the Source tab | `e146b02` |
