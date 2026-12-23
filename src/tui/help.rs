@@ -197,6 +197,7 @@ pub fn build_help_lines(surface: HelpSurface) -> Vec<Line<'static>> {
             lines.push(section("Items"));
             lines.push(binding_row("i", "Info popup for row"));
             lines.push(binding_row("l", "Install / uninstall"));
+            lines.push(binding_row("x", "Skip new items"));
             lines.push(binding_row("e", "Edit source file"));
             lines.push(binding_row("d", "Delete source"));
             lines.push(blank());

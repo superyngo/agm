@@ -16,38 +16,40 @@ pub enum SkillInstallStatus {
     Conflict,
 }
 
-/// Full info about a single skill
+/// Full info about one Item of any kind
 #[derive(Debug, Clone)]
-pub struct SkillInfo {
+pub struct ItemInfo {
     pub name: String,
     pub source_path: PathBuf,
     pub install_status: SkillInstallStatus,
+    /// From a repo, not installed, and not declined by the user: waiting for a choice.
+    pub is_new: bool,
     pub preload_chars: usize,
 }
 
-/// Full info about a single agent (.md file)
-#[derive(Debug, Clone)]
-pub struct AgentInfo {
-    pub name: String,
-    pub source_path: PathBuf,
-    pub install_status: SkillInstallStatus,
-    pub preload_chars: usize,
+/// The three kinds of Item
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ItemKind {
+    Skill,
+    Agent,
+    Command,
 }
 
-/// Full info about a single command (.md file in commands/ folder)
-#[derive(Debug, Clone)]
-pub struct CommandInfo {
-    pub name: String,
-    pub source_path: PathBuf,
-    pub install_status: SkillInstallStatus,
-    pub preload_chars: usize,
+impl ItemKind {
+    pub fn label(self) -> &'static str {
+        match self {
+            ItemKind::Skill => "skill",
+            ItemKind::Agent => "agent",
+            ItemKind::Command => "command",
+        }
+    }
 }
 
 /// What kind of source this is
 #[derive(Debug, Clone)]
 pub enum SourceKind {
-    /// Git-cloned repository (URL from config or git remote lookup)
-    Repo { url: Option<String> },
+    /// Git-cloned repository. Its URL is looked up on demand (`repo_url`): that runs `git`.
+    Repo,
     /// Copied local directory (source_dir/local/{name}/)
     Local,
     /// Migrated from tool during agm link (source_dir/agm_tools/{tool}/)
@@ -86,9 +88,22 @@ pub struct SourceGroup {
     pub name: String,
     pub kind: SourceKind,
     pub path: PathBuf,
-    pub skills: Vec<SkillInfo>,
-    pub agents: Vec<AgentInfo>,
-    pub commands: Vec<CommandInfo>,
+    pub skills: Vec<ItemInfo>,
+    pub agents: Vec<ItemInfo>,
+    pub commands: Vec<ItemInfo>,
+}
+
+impl SourceGroup {
+    /// Every Item that waits for the user's choice.
+    pub fn new_items(&self) -> impl Iterator<Item = (ItemKind, &ItemInfo)> {
+        let skills = self.skills.iter().map(|i| (ItemKind::Skill, i));
+        let agents = self.agents.iter().map(|i| (ItemKind::Agent, i));
+        let commands = self.commands.iter().map(|i| (ItemKind::Command, i));
+        skills
+            .chain(agents)
+            .chain(commands)
+            .filter(|(_, i)| i.is_new)
+    }
 }
 
 /// Progress report from update_all_with_progress
@@ -105,9 +120,6 @@ pub enum UpdateProgress {
     AllDone {
         total: usize,
         updated: usize,
-        new_skills: usize,
-        new_agents: usize,
-        new_commands: usize,
     },
 }
 
@@ -221,10 +233,37 @@ pub fn install_skill(name: &str, source_path: &Path, skills_dir: &Path) -> anyho
 
 /// Uninstall a single skill by removing its symlink from the agm skills directory.
 /// No-op if the skill is not installed. Source directory is NOT deleted.
-/// Records the name in the uninstalled blocklist so updates don't re-install it.
+/// Records the name in the uninstalled blocklist so it is not offered as new again.
 pub fn uninstall_skill(name: &str, skills_dir: &Path) -> anyhow::Result<()> {
     unlink_skill(name, skills_dir)?;
     blocklist_add(skills_dir, name)
+}
+
+/// Install one Item of any kind. `dir` is the central directory of that kind.
+pub fn install_item(
+    kind: ItemKind,
+    name: &str,
+    source_path: &Path,
+    dir: &Path,
+) -> anyhow::Result<()> {
+    match kind {
+        ItemKind::Skill => install_skill(name, source_path, dir),
+        ItemKind::Agent => install_agent(name, source_path, dir),
+        ItemKind::Command => install_command(name, source_path, dir),
+    }
+}
+
+/// Record that the user does not want an Item that is not installed, so it is no longer
+/// listed as new. No-op when something is installed under that name.
+pub fn decline_item(kind: ItemKind, name: &str, dir: &Path) -> anyhow::Result<()> {
+    let link = match kind {
+        ItemKind::Skill => dir.join(name),
+        ItemKind::Agent | ItemKind::Command => dir.join(format!("{}.md", name)),
+    };
+    if link.symlink_metadata().is_ok() {
+        return Ok(());
+    }
+    blocklist_add(dir, &blocklist_key(kind, name))
 }
 
 /// Remove a skill's symlink without recording user intent (no blocklist entry).
@@ -253,7 +292,7 @@ pub fn install_command(name: &str, source_path: &Path, commands_dir: &Path) -> a
 /// Uninstall a single agent by removing its symlink from the agm agents directory.
 pub fn uninstall_agent(name: &str, agents_dir: &Path) -> anyhow::Result<()> {
     unlink_md_item(name, agents_dir)?;
-    blocklist_add(agents_dir, &blocklist_key(BlockKind::Agent, name))
+    blocklist_add(agents_dir, &blocklist_key(ItemKind::Agent, name))
 }
 
 /// Remove a agent's symlink without recording user intent (no blocklist entry).
@@ -264,7 +303,7 @@ pub fn unlink_agent(name: &str, agents_dir: &Path) -> anyhow::Result<()> {
 /// Uninstall a single command by removing its symlink from the agm commands directory.
 pub fn uninstall_command(name: &str, commands_dir: &Path) -> anyhow::Result<()> {
     unlink_md_item(name, commands_dir)?;
-    blocklist_add(commands_dir, &blocklist_key(BlockKind::Command, name))
+    blocklist_add(commands_dir, &blocklist_key(ItemKind::Command, name))
 }
 
 /// Remove a command's symlink without recording user intent (no blocklist entry).
@@ -367,11 +406,63 @@ fn install_md_item(
     platform::link_file(source_path, &link_path)
         .with_context(|| format!("Failed to install {}: {}", kind.label(), name))?;
     let block = match kind {
-        FileItemKind::Agent => BlockKind::Agent,
-        FileItemKind::Command => BlockKind::Command,
+        FileItemKind::Agent => ItemKind::Agent,
+        FileItemKind::Command => ItemKind::Command,
     };
     blocklist_remove(dir, &blocklist_key(block, name))?;
     Ok(())
+}
+
+/// Installed agents and commands, noted before a `git pull`.
+///
+/// On Windows they are hardlinks, and git replaces a changed file instead of writing into it,
+/// which leaves the old version in the store. Symlinks are unaffected.
+pub struct FileLinks(Vec<(PathBuf, PathBuf)>);
+
+impl FileLinks {
+    /// The (link, source file) pairs of the sources at `roots`.
+    pub fn note(
+        roots: impl IntoIterator<Item = PathBuf>,
+        agents_dir: &Path,
+        commands_dir: &Path,
+    ) -> Self {
+        let mut links = Vec::new();
+        for root in roots {
+            for (kind, dir) in [
+                (FileItemKind::Agent, agents_dir),
+                (FileItemKind::Command, commands_dir),
+            ] {
+                for (name, path) in scan_md_items(&root, kind) {
+                    let link = dir.join(format!("{}.md", name));
+                    if link_points_to(&link, &path, false) {
+                        links.push((link, path));
+                    }
+                }
+            }
+        }
+        Self(links)
+    }
+
+    /// Link again what no longer matches its source; remove it when the source is gone.
+    pub fn restore(&self) -> anyhow::Result<()> {
+        for (link, path) in &self.0 {
+            if link.symlink_metadata().is_err() || link_points_to(link, path, false) {
+                continue;
+            }
+            let failed = || format!("Failed to update {}", contract_tilde(link));
+            platform::remove_link(link).with_context(failed)?;
+            if path.exists() {
+                platform::link_file(path, link).with_context(failed)?;
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Every directory directly under `source_dir`, for [`FileLinks::note`].
+pub fn source_roots(source_dir: &Path) -> Vec<PathBuf> {
+    let entries = fs::read_dir(source_dir).into_iter().flatten().flatten();
+    entries.map(|e| e.path()).filter(|p| p.is_dir()).collect()
 }
 
 fn unlink_md_item(name: &str, dir: &Path) -> anyhow::Result<()> {
@@ -441,18 +532,13 @@ pub fn blocklist_read(skills_dir: &Path) -> std::collections::HashSet<String> {
     }
 }
 
-/// Kind of item a blocklist entry refers to. Skills keep bare names (file format
-/// unchanged); agents and commands are prefixed so they never shadow each other.
-#[derive(Clone, Copy)]
-enum BlockKind {
-    Agent,
-    Command,
-}
-
-fn blocklist_key(kind: BlockKind, name: &str) -> String {
+/// Blocklist entry of an Item. Skills keep bare names (file format unchanged);
+/// agents and commands are prefixed so they never shadow each other.
+fn blocklist_key(kind: ItemKind, name: &str) -> String {
     match kind {
-        BlockKind::Agent => format!("agent:{}", name),
-        BlockKind::Command => format!("command:{}", name),
+        ItemKind::Skill => name.to_string(),
+        ItemKind::Agent => format!("agent:{}", name),
+        ItemKind::Command => format!("command:{}", name),
     }
 }
 
@@ -485,23 +571,6 @@ fn blocklist_remove(dir: &Path, key: &str) -> anyhow::Result<()> {
         blocklist_write(dir, set)?;
     }
     Ok(())
-}
-
-/// Check the install status of an agent by examining the agm agents directory.
-fn check_agent_install_status(
-    name: &str,
-    source_path: &Path,
-    agents_dir: &Path,
-) -> SkillInstallStatus {
-    check_md_install_status(name, source_path, agents_dir)
-}
-
-fn check_command_install_status(
-    name: &str,
-    source_path: &Path,
-    commands_dir: &Path,
-) -> SkillInstallStatus {
-    check_md_install_status(name, source_path, commands_dir)
 }
 
 pub fn is_url(source: &str) -> bool {
@@ -567,7 +636,8 @@ fn normalize_git_url(url: &str) -> String {
     rest.to_lowercase()
 }
 
-/// Git pull all skill source repos (deduplicating by git root), then re-sync symlinks
+/// Git pull all skill source repos (deduplicating by git root), then prune broken links.
+/// Installs nothing: Items a pull brings are listed as new by `scan_all_sources`.
 /// Reports progress through a callback.
 /// Used by the TUI for non-blocking background updates.
 pub fn update_all_with_progress<F>(
@@ -598,17 +668,11 @@ pub fn update_all_with_progress<F>(
 
     let total = git_roots.len();
     let mut updated = 0;
-    let mut new_skills_total = 0;
-    let mut new_agents_total = 0;
-    let mut new_commands_total = 0;
 
     if total == 0 {
         on_progress(UpdateProgress::AllDone {
             total: 0,
             updated: 0,
-            new_skills: 0,
-            new_agents: 0,
-            new_commands: 0,
         });
         return;
     }
@@ -625,6 +689,7 @@ pub fn update_all_with_progress<F>(
             name: repo_name.clone(),
         });
 
+        let links = FileLinks::note([git_root.clone()], agents_dir, commands_dir);
         let result = std::process::Command::new("git")
             .args(["pull"])
             .env("GIT_TERMINAL_PROMPT", "0")
@@ -634,6 +699,14 @@ pub fn update_all_with_progress<F>(
             .stderr(std::process::Stdio::piped())
             .output();
 
+        if let Err(e) = links.restore() {
+            on_progress(UpdateProgress::RepoComplete {
+                name: repo_name,
+                success: false,
+                message: format!("Failed: {:#}", e),
+            });
+            continue;
+        }
         match result {
             Ok(output) if output.status.success() => {
                 let msg = String::from_utf8_lossy(&output.stdout).trim().to_string();
@@ -672,58 +745,11 @@ pub fn update_all_with_progress<F>(
     let _ = prune_broken_agents(agents_dir);
     let _ = prune_broken_commands(commands_dir);
 
-    // Re-sync new skills/agents/commands, skipping explicitly uninstalled ones
-    let uninstalled_skills = blocklist_read(skills_dir);
-    let uninstalled_agents = blocklist_read(agents_dir);
-    let uninstalled_commands = blocklist_read(commands_dir);
-    for git_root in &git_roots {
-        let new_skills = scan_skills(git_root);
-        for (name, skill_path) in new_skills {
-            let link_path = skills_dir.join(&name);
-            if link_path.symlink_metadata().is_err()
-                && !uninstalled_skills.contains(&name)
-                && install_skill(&name, &skill_path, skills_dir).is_ok()
-            {
-                new_skills_total += 1;
-            }
-        }
-
-        let new_agents = scan_agents(git_root);
-        for (name, agent_path) in new_agents {
-            let link_name = format!("{}.md", name);
-            let link_path = agents_dir.join(&link_name);
-            if link_path.symlink_metadata().is_err()
-                && !uninstalled_agents.contains(&blocklist_key(BlockKind::Agent, &name))
-                && install_agent(&name, &agent_path, agents_dir).is_ok()
-            {
-                new_agents_total += 1;
-            }
-        }
-
-        let new_cmds = scan_commands(git_root);
-        for (name, cmd_path) in new_cmds {
-            let link_name = format!("{}.md", name);
-            let link_path = commands_dir.join(&link_name);
-            if link_path.symlink_metadata().is_err()
-                && !uninstalled_commands.contains(&blocklist_key(BlockKind::Command, &name))
-                && install_command(&name, &cmd_path, commands_dir).is_ok()
-            {
-                new_commands_total += 1;
-            }
-        }
-    }
-
-    on_progress(UpdateProgress::AllDone {
-        total,
-        updated,
-        new_skills: new_skills_total,
-        new_agents: new_agents_total,
-        new_commands: new_commands_total,
-    });
+    on_progress(UpdateProgress::AllDone { total, updated });
 }
 
-/// Try to resolve the git remote URL for a directory.
-fn resolve_repo_url(path: &Path) -> Option<String> {
+/// The git remote URL of a repo source. Runs `git`, so call it only when the URL is needed.
+pub fn repo_url(path: &Path) -> Option<String> {
     std::process::Command::new("git")
         .args(["remote", "get-url", "origin"])
         .current_dir(path)
@@ -763,34 +789,47 @@ pub fn scan_all_sources(
     let Ok(entries) = fs::read_dir(source_dir) else {
         return vec![];
     };
+    // Read once: every item is checked against it. Each central directory may have its own.
+    let declined = [skills_dir, agents_dir, commands_dir].map(blocklist_read);
+    let info = |item: ItemKind, name: String, path: PathBuf, repo: bool| {
+        let (install_status, preload_chars, declined) = match item {
+            ItemKind::Skill => (
+                check_install_status(&name, &path, skills_dir),
+                skill_preload_chars(&path),
+                &declined[0],
+            ),
+            ItemKind::Agent => (
+                check_md_install_status(&name, &path, agents_dir),
+                file_char_count(&path),
+                &declined[1],
+            ),
+            ItemKind::Command => (
+                check_md_install_status(&name, &path, commands_dir),
+                file_char_count(&path),
+                &declined[2],
+            ),
+        };
+        ItemInfo {
+            is_new: repo
+                && install_status == SkillInstallStatus::NotInstalled
+                && !declined.contains(&blocklist_key(item, &name)),
+            name,
+            source_path: path,
+            install_status,
+            preload_chars,
+        }
+    };
+    let infos = |item: ItemKind, found: Vec<(String, PathBuf)>, kind: &SourceKind| {
+        let repo = matches!(kind, SourceKind::Repo);
+        found
+            .into_iter()
+            .map(|(name, path)| info(item, name, path, repo))
+            .collect()
+    };
     let build = |name: String, kind: SourceKind, path: PathBuf| SourceGroup {
-        skills: scan_skills(&path)
-            .into_iter()
-            .map(|(name, sp)| SkillInfo {
-                install_status: check_install_status(&name, &sp, skills_dir),
-                preload_chars: skill_preload_chars(&sp),
-                name,
-                source_path: sp,
-            })
-            .collect(),
-        agents: scan_agents(&path)
-            .into_iter()
-            .map(|(name, sp)| AgentInfo {
-                install_status: check_agent_install_status(&name, &sp, agents_dir),
-                preload_chars: file_char_count(&sp),
-                name,
-                source_path: sp,
-            })
-            .collect(),
-        commands: scan_commands(&path)
-            .into_iter()
-            .map(|(name, sp)| CommandInfo {
-                install_status: check_command_install_status(&name, &sp, commands_dir),
-                preload_chars: file_char_count(&sp),
-                name,
-                source_path: sp,
-            })
-            .collect(),
+        skills: infos(ItemKind::Skill, scan_skills(&path), &kind),
+        agents: infos(ItemKind::Agent, scan_agents(&path), &kind),
+        commands: infos(ItemKind::Command, scan_commands(&path), &kind),
         name,
         kind,
         path,
@@ -832,8 +871,7 @@ pub fn scan_all_sources(
                 }
             }
             _ => {
-                let url = resolve_repo_url(&path);
-                groups.push(build(dir_name, SourceKind::Repo { url }, path));
+                groups.push(build(dir_name, SourceKind::Repo, path));
             }
         }
     }
@@ -953,20 +991,7 @@ pub fn clone_or_pull(
     let repo_path = source_dir.join(&name);
 
     let action = if repo_path.is_dir() {
-        let existing_url = Command::new("git")
-            .args(["remote", "get-url", "origin"])
-            .current_dir(&repo_path)
-            .output()
-            .ok()
-            .and_then(|o| {
-                if o.status.success() {
-                    String::from_utf8(o.stdout)
-                        .ok()
-                        .map(|s| s.trim().to_string())
-                } else {
-                    None
-                }
-            });
+        let existing_url = repo_url(&repo_path);
         if let Some(ref existing) = existing_url {
             if normalize_git_url(existing) != normalize_git_url(url) {
                 anyhow::bail!(
@@ -1271,6 +1296,62 @@ fn move_into_store(item: &Path, dest: &Path, root: &Path) -> anyhow::Result<()> 
     Ok(())
 }
 
+/// Make the links inside a skill survive its move into the store. A relative link that leaves
+/// the skill would resolve from the new place: it becomes a copy when its target is in the
+/// tool's directory (`root`, canonical), which is about to move too, or else an absolute link.
+fn detach_outer_links(item: &Path, root: &Path, msgs: &mut Vec<String>) -> anyhow::Result<()> {
+    let item = fs::canonicalize(item)?;
+    let mut dirs = vec![item.clone()];
+    while let Some(dir) = dirs.pop() {
+        for entry in fs::read_dir(&dir)? {
+            let path = entry?.path();
+            if !is_link(&path) {
+                if path.is_dir() {
+                    dirs.push(path);
+                }
+                continue;
+            }
+            let Ok(real) = fs::canonicalize(&path) else {
+                continue; // already broken
+            };
+            let in_root = real.starts_with(root);
+            let relative = fs::read_link(&path).is_ok_and(|t| t.is_relative());
+            if real.starts_with(&item) || !(in_root || relative) {
+                continue;
+            }
+            if item.starts_with(&real) {
+                msgs.push(format!(
+                    "  {} links to a directory above the skill, left as it is",
+                    contract_tilde(&path)
+                ));
+                continue;
+            }
+            let mut tmp = path.clone().into_os_string();
+            tmp.push(".agm-tmp");
+            let tmp = PathBuf::from(tmp);
+            let made = match (in_root, real.is_dir()) {
+                (true, true) => copy_dir_recursive(&real, &tmp, &mut Vec::new()),
+                (true, false) => fs::copy(&real, &tmp).map(|_| ()).map_err(Into::into),
+                (false, true) => platform::link_dir(&real, &tmp).map_err(Into::into),
+                (false, false) => platform::link_file(&real, &tmp).map_err(Into::into),
+            };
+            if let Err(e) = made {
+                // Not worth failing the whole migration: say so and leave the link.
+                let _ = fs::remove_dir_all(&tmp).or_else(|_| fs::remove_file(&tmp));
+                msgs.push(format!(
+                    "  {} will not work after the move: {:#}",
+                    contract_tilde(&path),
+                    e
+                ));
+                continue;
+            }
+            platform::remove_link(&path)?;
+            fs::rename(&tmp, &path)?;
+        }
+    }
+    Ok(())
+}
+
 /// Migrate a tool's skills directory to the agm store (TUI-safe).
 /// Moves skills from `skills_link` into `tool_skills_target` (under source_dir/agm_tools/{tool}/),
 /// then creates agm links pointing to the migrated locations.
@@ -1292,6 +1373,14 @@ pub fn migrate_tool_dir_quiet(
     discovered.sort_by_key(|(_, path)| !is_link(path));
     let root = fs::canonicalize(skills_link)?;
     let mut migrated = 0;
+
+    // Before anything moves: skills may link to each other.
+    for (name, path) in &discovered {
+        if fs::canonicalize(path)?.starts_with(&root) {
+            detach_outer_links(path, &root, &mut msgs)
+                .with_context(|| format!("Failed to prepare skill '{}'", name))?;
+        }
+    }
 
     for (name, skill_path) in &discovered {
         if same_content(skill_path, &agm_skills.join(name)) {
@@ -1670,9 +1759,9 @@ pub fn resolve_source_target(
     let target_norm = normalize_git_url(&target_canonical);
     let by_url: Vec<&SourceGroup> = groups
         .iter()
-        .filter(|g| match &g.kind {
-            SourceKind::Repo { url: Some(u) } => normalize_git_url(u) == target_norm,
-            _ => false,
+        .filter(|g| {
+            matches!(g.kind, SourceKind::Repo)
+                && repo_url(&g.path).is_some_and(|u| normalize_git_url(&u) == target_norm)
         })
         .collect();
     if by_url.len() == 1 {
@@ -2086,7 +2175,7 @@ mod tests {
         assert_eq!(groups[0].name, "my-repo");
         assert_eq!(groups[0].skills.len(), 2);
         match &groups[0].kind {
-            SourceKind::Repo { url: _u } => {
+            SourceKind::Repo => {
                 // URL resolved from git remote; in test env it will be None (no real git repo)
             }
             _ => panic!("Expected Repo"),
@@ -2275,19 +2364,21 @@ mod tests {
 
         let group = SourceGroup {
             name: "my-repo".to_string(),
-            kind: SourceKind::Repo { url: None },
+            kind: SourceKind::Repo,
             path: repo.clone(),
             skills: vec![
-                SkillInfo {
+                ItemInfo {
                     name: "skill-a".to_string(),
                     source_path: skill_a,
                     install_status: SkillInstallStatus::Installed,
+                    is_new: false,
                     preload_chars: 0,
                 },
-                SkillInfo {
+                ItemInfo {
                     name: "skill-b".to_string(),
                     source_path: skill_b,
                     install_status: SkillInstallStatus::Installed,
+                    is_new: false,
                     preload_chars: 0,
                 },
             ],
@@ -2350,7 +2441,7 @@ mod tests {
         fs::write(&source, "same").unwrap();
         fs::write(agents.join("helper.md"), "same").unwrap();
         assert_eq!(
-            check_agent_install_status("helper", &source, &agents),
+            check_md_install_status("helper", &source, &agents),
             SkillInstallStatus::Conflict
         );
     }
@@ -2499,18 +2590,9 @@ mod tests {
 
         assert_eq!(events.len(), 1);
         match &events[0] {
-            UpdateProgress::AllDone {
-                total,
-                updated,
-                new_skills,
-                new_agents,
-                new_commands,
-            } => {
+            UpdateProgress::AllDone { total, updated } => {
                 assert_eq!(*total, 0);
                 assert_eq!(*updated, 0);
-                assert_eq!(*new_skills, 0);
-                assert_eq!(*new_agents, 0);
-                assert_eq!(*new_commands, 0);
             }
             other => panic!("Expected AllDone, got {:?}", other),
         }
@@ -2967,6 +3049,46 @@ mod tests {
         // agm should have symlinks
         assert!(agm.join("build.md").symlink_metadata().is_ok());
         assert!(agm.join("test.md").symlink_metadata().is_ok());
+    }
+}
+
+#[cfg(test)]
+mod file_links_tests {
+    use super::*;
+
+    /// What a pull does to a hardlinked agent: git writes a new file and renames it into place.
+    #[test]
+    fn a_replaced_source_file_is_linked_again() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (repo, store) = (tmp.path().join("repo"), tmp.path().join("agents"));
+        let other = tmp.path().join("commands");
+        fs::create_dir_all(repo.join("agents")).unwrap();
+        fs::create_dir_all(&store).unwrap();
+        for name in ["changed", "removed", "foreign"] {
+            let file = repo.join("agents").join(format!("{name}.md"));
+            fs::write(&file, "old").unwrap();
+            if name != "foreign" {
+                fs::hard_link(&file, store.join(format!("{name}.md"))).unwrap();
+            }
+        }
+        fs::write(store.join("foreign.md"), "mine").unwrap();
+
+        let links = FileLinks::note([repo.clone()], &store, &other);
+        fs::write(repo.join("tmp"), "new").unwrap();
+        fs::rename(repo.join("tmp"), repo.join("agents/changed.md")).unwrap();
+        fs::remove_file(repo.join("agents/removed.md")).unwrap();
+        let read = |n: &str| fs::read_to_string(store.join(n)).unwrap();
+        assert_eq!(
+            read("changed.md"),
+            "old",
+            "the hardlink must be broken here"
+        );
+
+        links.restore().unwrap();
+
+        assert_eq!(read("changed.md"), "new");
+        assert!(!store.join("removed.md").exists());
+        assert_eq!(read("foreign.md"), "mine");
     }
 }
 

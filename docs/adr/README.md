@@ -17,6 +17,10 @@ Partial supersessions: 0005 §Decision superseded by 0006 — only the "two inde
 programs" entry-point shape, now one shell process; 0005's structural rules (nothing blocks the
 UI thread, nothing prints) still hold.
 
+0004's reason for the **Blocklist** no longer applies as written: since 2026-12-23 `agm source
+update` installs nothing. The **Blocklist** now records which **Item**s the user declined, for all
+three kinds, so they are not listed as **New** again.
+
 Records 0001–0005 were written on 2026-09-02, after the fact, from the design specs in
 [`../spec/`](../spec/README.md) and the shipped code — their dates are when the decisions
 landed, not when the records were written. 0006 was written contemporaneously with the change

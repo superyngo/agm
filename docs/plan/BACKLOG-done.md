@@ -68,3 +68,8 @@ Older Done rows moved verbatim from [BACKLOG.md](BACKLOG.md) (`docs.backlog-arch
 | B84 | With the central prompt missing, the Tool Manager still creates a dangling link when the tool has no prompt or a `wrong` link (found while fixing B62; by reading) | `30d2712` |
 | B64 | M3: `local` and `agm_tools` accepted as source names | `60ee125` |
 | B67 | M6: central path change in the Tool tab does not reach the Source tab | `e146b02` |
+| B68 | M7: TUI config save replaces a symlinked config and overwrites outside edits | `e88b050` |
+| B69 | M8: `agm source update` exits 0 when pulls fail | `595d3b7` |
+| B76 | L1: failed install clears the Blocklist entry | `f77fb11` |
+| B77 | L2: preload count wrong for `>-` and `\|-` descriptions | `c688396` |
+| B78 | L3: "Clone removed" printed after a pull | `15550f3` |
