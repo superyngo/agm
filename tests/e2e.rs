@@ -459,3 +459,28 @@ fn adding_a_directory_that_contains_the_store_is_refused() {
     assert!(err.contains("contains AGM's source directory"), "{err}");
     assert!(!h.join(".local/share/agm/source/local").exists());
 }
+
+#[test]
+fn deleting_migrated_content_needs_yes() {
+    let home = setup();
+    let h = home.path();
+    write(&h.join(".claude/skills/foo/SKILL.md"), "only-copy");
+    write(&h.join("proj/sk/SKILL.md"), "body");
+    agm(h).args(["tool", "link"]).assert().success();
+    let add = ["source", "add", "--all"];
+    agm(h).args(add).arg(h.join("proj")).assert().success();
+
+    let del = ["source", "del", "agm_tools/claude"];
+    let err = stderr(&agm(h).args(del).assert().failure());
+    assert!(err.contains("--yes"), "{err}");
+    assert_eq!(store_items(h, "skills"), ["foo", "sk"]);
+    assert!(find_content(h, "only-copy"));
+
+    agm(h).args(del).arg("--yes").assert().success();
+    assert_eq!(store_items(h, "skills"), ["sk"]);
+
+    // Other sources can be added again, so they need no confirmation.
+    let del = ["source", "del", "proj"];
+    agm(h).args(del).assert().success();
+    assert_eq!(store_items(h, "skills"), [""; 0]);
+}

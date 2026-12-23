@@ -65,7 +65,12 @@ enum SourceAction {
     /// List all skills/agents grouped by source
     List,
     /// Delete a source by folder name or repo URL
-    Del { target: String },
+    Del {
+        target: String,
+        /// Confirm deleting content migrated from a tool (`agm_tools/<tool>`)
+        #[arg(long)]
+        yes: bool,
+    },
     /// Rename a source folder
     Rename { old: String, new: String },
 }
@@ -670,6 +675,7 @@ fn source_list(
 
 fn source_del(
     target: &str,
+    yes: bool,
     source_dir: &std::path::Path,
     skills_dir: &std::path::Path,
     agents_dir: &std::path::Path,
@@ -677,6 +683,15 @@ fn source_del(
 ) -> anyhow::Result<()> {
     let group =
         skills::resolve_source_target(target, source_dir, skills_dir, agents_dir, commands_dir)?;
+    if !yes && matches!(group.kind, skills::SourceKind::Migrated { .. }) {
+        anyhow::bail!(
+            "{} was moved here from a tool and may be the only copy ({} skill(s), {} agent(s), {} command(s)). Pass --yes to delete it.",
+            group.name,
+            group.skills.len(),
+            group.agents.len(),
+            group.commands.len()
+        );
+    }
     skills::delete_source(&group, skills_dir, agents_dir, commands_dir)?;
     println!("{} Deleted source {}", " ok ".green(), group.name);
     Ok(())
@@ -791,8 +806,9 @@ fn main() -> anyhow::Result<()> {
                 Some(SourceAction::List) => {
                     source_list(&skills_dir, &agents_dir, &commands_dir, &source_dir)
                 }
-                Some(SourceAction::Del { target }) => source_del(
+                Some(SourceAction::Del { target, yes }) => source_del(
                     &target,
+                    yes,
                     &source_dir,
                     &skills_dir,
                     &agents_dir,
