@@ -7,7 +7,9 @@ last checked against the tree — not when it was opened.
 
 ## Open
 
-_None._
+| ID | Opened | Verified | Pri | Finding | Evidence | Effort | Acceptance |
+|---|---|---|---|---|---|---|---|
+| B87 | 2026-12-23 | 2026-12-23 | Low | With a git `insteadOf` rule that changes the host or path, `agm source add <url>` of a repo already there fails with "belongs to a different repo", and `agm source del <url>` finds nothing. `agm source update` and deleting by name work. Reproduced on the real binary | `src/skills.rs` `repo_url`: `git remote get-url` returns the rewritten URL, compared with the typed one in `clone_or_pull` and `resolve_source_target` | XS | Both commands work with such a rule; the Source list shows the URL the user typed |
 
 ## Pending verification
 
