@@ -6,6 +6,7 @@ Depth: standard, all six dimensions. No tracked file was changed.
 
 Evidence: **✅ reproduced** on `target/debug/agm` (macOS, throwaway homes) · **✔ read** in the code, not run.
 TUI cases were driven through a real pty. Line numbers are from the commit above.
+Step 1 of the action plan (H5, C1, H3, H4, M1) is fixed; H3 and H4 were reproduced on a Windows CI runner first.
 BACKLOG IDs: C1 = B56 · H1–H5 = B57–B61 · M1–M14 = B62–B75 · L1–L8 = B76–B83.
 Effort: XS < S < M < L (relative size, not time).
 

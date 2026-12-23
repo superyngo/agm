@@ -45,3 +45,8 @@ Older Done rows moved verbatim from [BACKLOG.md](BACKLOG.md) (`docs.backlog-arch
 | B5 | Log popup ignores `⏎`/`␣` (callers drop `PopupAction::Close`) unlike every other scrollable popup | `b3b5a57` |
 | B6 | Help panel lists `Ctrl+C` for the Source screen only; `shell::run` handles it on both | `b3b5a57` |
 | B7 | `ToolConfig::resolve_path` is dead (`#[allow(dead_code)]`, test-only) and diverges from the runtime resolver | `1f91fe9` |
+| B8 | Linker unit tests miss `Broken`, create-refusal (`Wrong`/`Blocked`), and remove-refusal branches | `7bbeb7b` |
+| B10 | The only test pinning "git output never reaches stdout" is `#[ignore]` (needs network) | `7bbeb7b` |
+| B11 | Code breaks two ADR rules: `#[cfg]` outside `platform.rs` (ADR 0003) and printing reachable from `tui/` (ADR 0005) | `7bbeb7b` |
+| B12 | Footer is fixed at 3 rows (1 content line), so the Source Manager's two-line branch never runs: background `⟳` progress and the selection count are never drawn | `0d8a2dd` |
+| B43 | S1: Skill/Agent/Command are copy-pasted, not modeled | `1783814` |
