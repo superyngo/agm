@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12-23
+
+- docs: file the 2026-12-23 code audit (28 findings) and open BACKLOG B56–B83; owner decision on B70: list new source items instead of installing them automatically
+
 ### 2026-12-17
 
 - docs: re-pin to repo-guides 5.2.0 (5.1.2 nest-only, 5.1.3 work-only, 5.2.0 new SHOULDs conduct.sync-on-touch/conduct.backup-ledger — none apply here, no new MUST, no template change)
