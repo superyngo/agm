@@ -437,9 +437,14 @@ fn source_add(
     let normalized = skills::normalize_git_source(source);
     let is_url = skills::is_url(&normalized);
     let (dest, found_skills) = if is_url {
-        skills::clone_or_pull(&normalized, source_dir, name, |evt| {
+        // The repo may already be there; then this is a pull.
+        let links =
+            skills::FileLinks::note(skills::source_roots(source_dir), agents_dir, commands_dir);
+        let added = skills::clone_or_pull(&normalized, source_dir, name, |evt| {
             print_clone_progress(&evt)
-        })?
+        });
+        links.restore()?;
+        added?
     } else {
         let source_path = paths::expand_tilde(source);
         println!("Adding {}...", paths::contract_tilde(&source_path));

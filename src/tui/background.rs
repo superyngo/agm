@@ -117,7 +117,13 @@ pub fn spawn_update(
 /// Spawn a background add. Clones/copies the source (no skills are installed).
 /// Reports git progress as `CloneLine` events and finishes with `AddDone`
 /// carrying the count of items *found* in the source.
-pub fn spawn_add(source: String, is_url: bool, source_dir: PathBuf) -> BackgroundTask {
+pub fn spawn_add(
+    source: String,
+    is_url: bool,
+    source_dir: PathBuf,
+    agents_dir: PathBuf,
+    commands_dir: PathBuf,
+) -> BackgroundTask {
     let (tx, rx) = mpsc::channel();
     thread::spawn(move || {
         let forward = |evt: &crate::skills::CloneProgress, tx: &mpsc::Sender<TaskEvent>| {
@@ -130,7 +136,15 @@ pub fn spawn_add(source: String, is_url: bool, source_dir: PathBuf) -> Backgroun
         };
 
         let result = if is_url {
-            crate::skills::clone_or_pull(&source, &source_dir, None, |evt| forward(&evt, &tx))
+            // The repo may already be there; then this is a pull.
+            let links = crate::skills::FileLinks::note(
+                crate::skills::source_roots(&source_dir),
+                &agents_dir,
+                &commands_dir,
+            );
+            let added =
+                crate::skills::clone_or_pull(&source, &source_dir, None, |evt| forward(&evt, &tx));
+            links.restore().and(added)
         } else {
             let path = crate::paths::expand_tilde(&source);
             crate::skills::add_local_copy(&path, &source_dir, None, |evt| forward(&evt, &tx))

@@ -548,6 +548,31 @@ fn source_update_lists_new_items_and_installs_them_only_on_request() {
     assert_eq!(store_items(h, "commands"), ["ship.md"]);
 }
 
+/// On Windows an installed agent is a hardlink, which a pull breaks.
+#[test]
+fn installed_agents_follow_the_source_after_a_pull() {
+    let (home, up) = setup_repo();
+    let h = home.path();
+    let helper = up.join("agents/helper.md");
+    write(&helper, "version 1");
+    push(&up);
+    let update_all = ["source", "update", "--all"];
+    agm(h).args(update_all).assert().success();
+    let installed = h.join(".local/share/agm/agents/helper.md");
+    let read = || fs::read_to_string(&installed).unwrap();
+    assert_eq!(read(), "version 1");
+
+    write(&helper, "version 2");
+    push(&up);
+    agm(h).args(["source", "update"]).assert().success();
+    assert_eq!(read(), "version 2");
+
+    fs::remove_file(&helper).unwrap();
+    push(&up);
+    agm(h).args(["source", "update"]).assert().success();
+    assert_eq!(store_items(h, "agents"), [""; 0]);
+}
+
 #[test]
 fn source_add_installs_agents_only_when_chosen() {
     let home = setup();

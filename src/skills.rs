@@ -413,6 +413,58 @@ fn install_md_item(
     Ok(())
 }
 
+/// Installed agents and commands, noted before a `git pull`.
+///
+/// On Windows they are hardlinks, and git replaces a changed file instead of writing into it,
+/// which leaves the old version in the store. Symlinks are unaffected.
+pub struct FileLinks(Vec<(PathBuf, PathBuf)>);
+
+impl FileLinks {
+    /// The (link, source file) pairs of the sources at `roots`.
+    pub fn note(
+        roots: impl IntoIterator<Item = PathBuf>,
+        agents_dir: &Path,
+        commands_dir: &Path,
+    ) -> Self {
+        let mut links = Vec::new();
+        for root in roots {
+            for (kind, dir) in [
+                (FileItemKind::Agent, agents_dir),
+                (FileItemKind::Command, commands_dir),
+            ] {
+                for (name, path) in scan_md_items(&root, kind) {
+                    let link = dir.join(format!("{}.md", name));
+                    if link_points_to(&link, &path, false) {
+                        links.push((link, path));
+                    }
+                }
+            }
+        }
+        Self(links)
+    }
+
+    /// Link again what no longer matches its source; remove it when the source is gone.
+    pub fn restore(&self) -> anyhow::Result<()> {
+        for (link, path) in &self.0 {
+            if link.symlink_metadata().is_err() || link_points_to(link, path, false) {
+                continue;
+            }
+            let failed = || format!("Failed to update {}", contract_tilde(link));
+            platform::remove_link(link).with_context(failed)?;
+            if path.exists() {
+                platform::link_file(path, link).with_context(failed)?;
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Every directory directly under `source_dir`, for [`FileLinks::note`].
+pub fn source_roots(source_dir: &Path) -> Vec<PathBuf> {
+    let entries = fs::read_dir(source_dir).into_iter().flatten().flatten();
+    entries.map(|e| e.path()).filter(|p| p.is_dir()).collect()
+}
+
 fn unlink_md_item(name: &str, dir: &Path) -> anyhow::Result<()> {
     let link_path = dir.join(format!("{}.md", name));
     if link_path.symlink_metadata().is_err() {
@@ -637,6 +689,7 @@ pub fn update_all_with_progress<F>(
             name: repo_name.clone(),
         });
 
+        let links = FileLinks::note([git_root.clone()], agents_dir, commands_dir);
         let result = std::process::Command::new("git")
             .args(["pull"])
             .env("GIT_TERMINAL_PROMPT", "0")
@@ -646,6 +699,14 @@ pub fn update_all_with_progress<F>(
             .stderr(std::process::Stdio::piped())
             .output();
 
+        if let Err(e) = links.restore() {
+            on_progress(UpdateProgress::RepoComplete {
+                name: repo_name,
+                success: false,
+                message: format!("Failed: {:#}", e),
+            });
+            continue;
+        }
         match result {
             Ok(output) if output.status.success() => {
                 let msg = String::from_utf8_lossy(&output.stdout).trim().to_string();
@@ -2938,6 +2999,46 @@ mod tests {
         // agm should have symlinks
         assert!(agm.join("build.md").symlink_metadata().is_ok());
         assert!(agm.join("test.md").symlink_metadata().is_ok());
+    }
+}
+
+#[cfg(test)]
+mod file_links_tests {
+    use super::*;
+
+    /// What a pull does to a hardlinked agent: git writes a new file and renames it into place.
+    #[test]
+    fn a_replaced_source_file_is_linked_again() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (repo, store) = (tmp.path().join("repo"), tmp.path().join("agents"));
+        let other = tmp.path().join("commands");
+        fs::create_dir_all(repo.join("agents")).unwrap();
+        fs::create_dir_all(&store).unwrap();
+        for name in ["changed", "removed", "foreign"] {
+            let file = repo.join("agents").join(format!("{name}.md"));
+            fs::write(&file, "old").unwrap();
+            if name != "foreign" {
+                fs::hard_link(&file, store.join(format!("{name}.md"))).unwrap();
+            }
+        }
+        fs::write(store.join("foreign.md"), "mine").unwrap();
+
+        let links = FileLinks::note([repo.clone()], &store, &other);
+        fs::write(repo.join("tmp"), "new").unwrap();
+        fs::rename(repo.join("tmp"), repo.join("agents/changed.md")).unwrap();
+        fs::remove_file(repo.join("agents/removed.md")).unwrap();
+        let read = |n: &str| fs::read_to_string(store.join(n)).unwrap();
+        assert_eq!(
+            read("changed.md"),
+            "old",
+            "the hardlink must be broken here"
+        );
+
+        links.restore().unwrap();
+
+        assert_eq!(read("changed.md"), "new");
+        assert!(!store.join("removed.md").exists());
+        assert_eq!(read("foreign.md"), "mine");
     }
 }
 

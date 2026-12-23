@@ -1716,6 +1716,8 @@ impl App {
             source,
             is_url,
             self.source_dir.clone(),
+            self.agents_dir.clone(),
+            self.commands_dir.clone(),
         ));
         self.log.push(super::log::LogLevel::Info, "Add started");
         self.set_status("⟳ Adding... (skills are not auto-installed; expand to link)");

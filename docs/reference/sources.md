@@ -100,7 +100,10 @@ and `agm source list`, and at the end of `agm source update`.
 ## Update
 
 `update_all_with_progress` deduplicates repos by git root, `git pull`s each, then prunes broken
-links. It installs nothing: what a pull brings shows up as **New** in the next scan. Progress
+links. Installed **Agent**s and **Command**s are noted before a pull (`FileLinks`) and linked again
+after it when they no longer match their source: git replaces changed files, which breaks a Windows
+hardlink. The same happens when `clone_or_pull` pulls an existing repo. A `git pull` run by hand is
+not covered. The update installs nothing: what a pull brings shows up as **New** in the next scan. Progress
 arrives as `UpdateProgress::RepoStart` / `RepoComplete` / `AllDone { total, updated }`. Non-git sources (`local`,
 `agm_tools`) are skipped entirely.
 

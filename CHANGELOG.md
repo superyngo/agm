@@ -42,6 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - test: run `tests/cli.rs` on a throwaway home instead of the developer's own (part of B72)
 - feat!: list new items from repos instead of installing them; `x` skips them in the Source Manager and `agm source update --all` installs them (closes B70)
 - feat: `agm source add` offers agents and commands in the same selection as skills; without a terminal, several items need `--all`
+- fix: on Windows, installed agents and commands follow their source after an update instead of keeping the old version (B75)
 
 ### 2026-12-17
 
