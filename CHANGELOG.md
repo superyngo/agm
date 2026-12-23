@@ -48,6 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - test: cover reserved names, renaming, repeated disable/enable and the update on opening the Source Manager; line coverage is 64%, up from 47% (B72)
 - docs: close BACKLOG B70, B72, B73, B75 and B85, move B74 to Watching, archive older Done rows
 - ci: pin the release workflow's actions and `cross` to fixed commits, allow writing only in the publish job, and check the tag of a manual run instead of pasting it into a script (B71)
+- docs: close BACKLOG B71 and the 2026-12-23 code audit
 
 ### 2026-12-17
 

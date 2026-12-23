@@ -73,3 +73,4 @@ Older Done rows moved verbatim from [BACKLOG.md](BACKLOG.md) (`docs.backlog-arch
 | B76 | L1: failed install clears the Blocklist entry | `f77fb11` |
 | B77 | L2: preload count wrong for `>-` and `\|-` descriptions | `c688396` |
 | B78 | L3: "Clone removed" printed after a pull | `15550f3` |
+| B79 | L4: typed URL discarded while a task runs | `7ad2539` |

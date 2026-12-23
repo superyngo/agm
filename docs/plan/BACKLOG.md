@@ -7,11 +7,7 @@ last checked against the tree — not when it was opened.
 
 ## Open
 
-B56–B83 come from the [2026-12-23 code audit](../audit/2026-12-23-code-audit.md).
-
-| ID | Opened | Verified | Pri | Finding | Evidence | Effort | Acceptance |
-|---|---|---|---|---|---|---|---|
-| B71 | 2026-12-23 | 2026-12-23 | Medium | M10: release workflow supply chain (mutable action tags, broad permissions, `cross` from HEAD, tag input in shell) | `.github/workflows/release.yml` | S | Actions and `cross` pinned; write access only in the release job |
+_None._
 
 ## Pending verification
 
@@ -36,7 +32,6 @@ _None._
 
 | ID | Finding | Closed by |
 |---|---|---|
-| B79 | L4: typed URL discarded while a task runs | `7ad2539` |
 | B80 | L5: I/O error in the TUI loop skips terminal restore | `cb516e8` |
 | B81 | L6: dead code and a stale comment | `d0549a7` |
 | B82 | L7: doc drift in cli.md, sources.md and the `AGENTS.md` guide version | `8244ba8` |
@@ -46,3 +41,4 @@ _None._
 | B73 | M12: every scan spawns `git` per repo, on the UI thread | `55f9cd7` |
 | B75 | M14: Windows pull breaks hardlinks, so installed agents/commands keep the old version | `ef93aff` |
 | B85 | A real skill directory holding a relative link to something outside it (`shared -> ../_shared`) has that link broken when it is moved into the store (found while fixing B58; by reading) | `14a5788` |
+| B71 | M10: release workflow supply chain (mutable action tags, broad permissions, `cross` from HEAD, tag input in shell) | `5a71b5e` |
