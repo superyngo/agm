@@ -13,9 +13,7 @@ last checked against the tree — not when it was opened.
 
 ## Pending verification
 
-| Item | Closed by | Verifies when | Fallback |
-|---|---|---|---|
-| B86 — GitHub Release page showed the commit message instead of the tag's notes: `actions/checkout` before v6.0.2, without a `ref:` input, replaces the annotated tag with its commit. The publish job in `.github/workflows/release.yml` now fetches the tag again before reading it | `fix: show the tag's notes on the GitHub Release page` (2026-12-23) | The next release's page shows the tag's notes without a manual edit | `gh release edit <tag> --notes-file <file>` |
+_None._
 
 ## Awaiting external
 
@@ -34,7 +32,6 @@ _None._
 
 | ID | Finding | Closed by |
 |---|---|---|
-| B80 | L5: I/O error in the TUI loop skips terminal restore | `cb516e8` |
 | B81 | L6: dead code and a stale comment | `d0549a7` |
 | B82 | L7: doc drift in cli.md, sources.md and the `AGENTS.md` guide version | `8244ba8` |
 | B83 | L8: README install commands contain `YOUR_USERNAME`; no `LICENSE` | `379b723` |
@@ -44,3 +41,4 @@ _None._
 | B75 | M14: Windows pull breaks hardlinks, so installed agents/commands keep the old version | `ef93aff` |
 | B85 | A real skill directory holding a relative link to something outside it (`shared -> ../_shared`) has that link broken when it is moved into the store (found while fixing B58; by reading) | `14a5788` |
 | B71 | M10: release workflow supply chain (mutable action tags, broad permissions, `cross` from HEAD, tag input in shell) | `5a71b5e` |
+| B86 | GitHub Release page showed the commit message instead of the tag's notes; confirmed on the v0.19.0 page | `f707bc0` |

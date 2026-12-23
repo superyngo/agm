@@ -74,3 +74,4 @@ Older Done rows moved verbatim from [BACKLOG.md](BACKLOG.md) (`docs.backlog-arch
 | B77 | L2: preload count wrong for `>-` and `\|-` descriptions | `c688396` |
 | B78 | L3: "Clone removed" printed after a pull | `15550f3` |
 | B79 | L4: typed URL discarded while a task runs | `7ad2539` |
+| B80 | L5: I/O error in the TUI loop skips terminal restore | `cb516e8` |
