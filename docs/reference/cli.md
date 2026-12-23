@@ -64,6 +64,9 @@ Per-**Feature** pre-handling before the link is created:
 | Real file with content, or one that cannot be read as UTF-8 text | n/a | renamed to `<name>.<YYYYMMDD_HHMMSS>.bak`, then linked |
 | Real file that is blank | n/a | deleted, then linked |
 
+When the central **Prompt** file does not exist, the **Tool**'s own prompt is left as it is, the
+other **Feature**s are still linked, and that **Tool** counts as failed (non-zero exit).
+
 A **Feature** is skipped when it is listed in `agm.disabled`, or when the **Tool**'s
 corresponding field is empty, or when the resolved link path would collide with the **Config
 dir** itself (a warning is printed and the field skipped, `Config::resolved_link_path`).

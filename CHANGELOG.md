@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - docs: file the 2026-12-23 code audit (28 findings) and open BACKLOG B56–B83; owner decision on B70: list new source items instead of installing them automatically
 - ci: run formatting, clippy and tests on Linux, macOS and Windows for pushes to `main` and pull requests (B61)
 - fix: `agm tool link` backs up a tool's prompt it cannot read (not UTF-8, or no permission) instead of deleting it (B56)
+- fix: linking with a missing central prompt leaves the tool's prompt in place; `agm tool link` still links the other features, then exits with an error (B62)
 
 ### 2026-12-17
 

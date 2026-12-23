@@ -245,6 +245,7 @@ fn prepare_link(
 }
 
 fn link_tool(config: &config::Config, key: &str, tool: &config::ToolConfig) -> anyhow::Result<()> {
+    let mut missing_prompt = None;
     for feature in &FEATURES {
         if config.agm.is_disabled(feature.key) {
             continue;
@@ -272,8 +273,26 @@ fn link_tool(config: &config::Config, key: &str, tool: &config::ToolConfig) -> a
             }
         };
         let source = feature_source(config, feature);
+        // Leave the tool's prompt alone rather than swap it for a dangling link, and still
+        // link the other features before failing.
+        if !feature.is_dir && !source.exists() {
+            println!(
+                "  {} {} not linked: {} does not exist",
+                "warn".yellow(),
+                feature.key,
+                paths::contract_tilde(&source)
+            );
+            missing_prompt = Some(source);
+            continue;
+        }
         prepare_link(config, key, tool, feature, &link, &source)?;
         linker::create_link(&link, &source, feature.key, feature.is_dir)?;
+    }
+    if let Some(source) = missing_prompt {
+        anyhow::bail!(
+            "central prompt {} does not exist",
+            paths::contract_tilde(&source)
+        );
     }
     Ok(())
 }

@@ -219,3 +219,21 @@ fn link_replaces_a_blank_prompt_without_a_backup() {
     assert!(prompt_backups(h).is_empty());
     assert_eq!(fs::read_to_string(&prompt).unwrap(), "central");
 }
+
+#[test]
+fn link_with_missing_central_prompt_keeps_the_tools_prompt_and_fails() {
+    let home = setup();
+    let h = home.path();
+    fs::remove_file(h.join(".local/share/agm/prompts/MASTER.md")).unwrap();
+    let prompt = h.join(".claude/CLAUDE.md");
+    write(&prompt, "my-own-prompt");
+    write(&h.join(".claude/skills/real/SKILL.md"), "real-skill");
+
+    agm(h).args(["tool", "link"]).assert().failure();
+
+    assert_eq!(fs::read_to_string(&prompt).unwrap(), "my-own-prompt");
+    assert!(prompt_backups(h).is_empty());
+    // The other features are still linked.
+    assert!(h.join(".local/share/agm/skills/real/SKILL.md").is_file());
+    assert!(fs::read_dir(h.join(".claude/agents")).is_ok());
+}
