@@ -1707,6 +1707,12 @@ pub fn validate_source_name(name: &str) -> anyhow::Result<()> {
     if name.contains('/') || name.contains('\\') {
         anyhow::bail!("source name must not contain '/' or '\\\\'");
     }
+    if ["local", "agm_tools"]
+        .iter()
+        .any(|r| name.eq_ignore_ascii_case(r))
+    {
+        anyhow::bail!("'{}' is reserved by AGM, choose another source name", name);
+    }
     Ok(())
 }
 

@@ -87,7 +87,8 @@ content. The **Tool Manager** unlinks with the same semantics (`linker::detach_c
    `https://github.com/user/repo`; anything else treated as a local path.
 2. URL → `clone_or_pull` into `source/<name>`; local path → `add_local_copy` into
    `source/local/<name>`. `-n/--name` overrides the derived directory name and is validated by
-   `validate_source_name` (rejects empty, `.`, `..`, and names containing `/` or `\`).
+   `validate_source_name` (rejects empty, `.`, `..`, names containing `/` or `\`,
+   and the reserved names `local` and `agm_tools` in any letter case).
 3. Discovered **Skill**s are offered for install: one skill installs directly, several show a
    multi-select, `--all` installs everything without prompting. Any discovered **Agent**s in the
    source are installed automatically without prompting.

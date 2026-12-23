@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - fix: saving from the Tool Manager keeps a symlinked `config.toml` a symlink and keeps edits made elsewhere; an invalid config is left alone and no link is touched (B68)
 - fix: a central path changed on the Tool tab is used by the Source tab as soon as you switch to it (B67)
 - fix: a source typed in the add prompt is kept when an update is still running (B79)
+- fix: `local` and `agm_tools` are refused as source names, in any letter case; use `-n <name>` to add a folder or repo called that (B64)
 
 ### 2026-12-17
 

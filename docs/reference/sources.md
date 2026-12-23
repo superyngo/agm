@@ -84,7 +84,8 @@ agents) and `agm source list`/`update` (all three).
 | anything else | `add_local_copy` | `source/local/<dir name>/` |
 
 - The repo name is the last URL segment with `.git` stripped. `-n/--name` overrides it and is
-  validated by `validate_source_name` (rejects empty, `.`, `..`, and any `/` or `\`).
+  validated by `validate_source_name` (rejects empty, `.`, `..`, any `/` or `\`, and the reserved
+  names `local` and `agm_tools` in any letter case).
 - `clone_or_pull` clones with `--depth 1` (shallow clone). When the target directory already exists,
   it pulls instead, reporting `CloneAction::Clone` or `Pull`. Git stdout/stderr are **piped and
   forwarded as `CloneProgress::GitLine` events**, never inherited, so a TUI's display is never

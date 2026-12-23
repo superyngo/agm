@@ -264,6 +264,11 @@ fn validate_names() {
     assert!(validate_source_name("..").is_err());
     assert!(validate_source_name("a/b").is_err());
     assert!(validate_source_name("a\\b").is_err());
+    // AGM's own directories, in any case: macOS and Windows usually ignore case.
+    assert!(validate_source_name("local").is_err());
+    assert!(validate_source_name("agm_tools").is_err());
+    assert!(validate_source_name("Local").is_err());
+    assert!(validate_source_name("local-skills").is_ok());
 }
 
 #[test]
