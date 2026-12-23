@@ -735,41 +735,67 @@ impl ToolApp {
         Some((link, target, is_dir, label))
     }
 
-    fn toggle_link(&mut self, tool_key: &str, field: &LinkField) {
+    /// Link or unlink one feature of one tool. Returns false when it did not fully work; the
+    /// status line and the log then say why.
+    fn toggle_link(&mut self, tool_key: &str, field: &LinkField) -> bool {
         use super::log::LogLevel;
 
         let tool = match self.config.tools.get(tool_key) {
             Some(t) => t,
-            None => return,
+            None => return false,
         };
 
         if !tool.is_installed() {
             self.set_status(format!("{} is not installed", tool_key));
-            return;
+            return false;
         }
 
         let (link_path, target, is_dir, label) = match self.get_link_paths(tool_key, field) {
             Some(v) => v,
-            None => return,
+            None => return false,
         };
 
         let status = linker::check_link(&link_path, &target, is_dir);
+        // Without the central prompt a new link would dangle, so leave the tool as it is.
+        if !is_dir && status != LinkStatus::Linked && !target.exists() {
+            let msg = format!(
+                "{} not linked: {} does not exist",
+                label,
+                contract_tilde(&target)
+            );
+            self.log
+                .push(LogLevel::Error, format!("[{}] {}", tool_key, msg));
+            self.set_status(format!("✗ {}", msg));
+            return false;
+        }
         match status {
             LinkStatus::Linked => {
                 match linker::remove_link_quiet(&link_path, &target, label, is_dir) {
                     Ok((true, msg)) => {
                         self.log
                             .push(LogLevel::Success, format!("[{}] {}", tool_key, msg));
-                        self.recover_after_unlink(tool_key, field, &link_path);
-                        self.set_status(format!("✓ {} {} unlinked", tool_key, label));
+                        let copied = self.recover_after_unlink(tool_key, field, &link_path);
+                        self.set_status(if copied {
+                            format!("✓ {} {} unlinked", tool_key, label)
+                        } else {
+                            format!(
+                                "✗ {} {} unlinked, but copying it back failed",
+                                tool_key, label
+                            )
+                        });
+                        copied
                     }
-                    Ok((false, msg)) => self.set_status(msg),
+                    Ok((false, msg)) => {
+                        self.set_status(msg);
+                        false
+                    }
                     Err(e) => {
                         self.log.push(
                             LogLevel::Error,
                             format!("[{}] Unlink {} failed: {}", tool_key, label, e),
                         );
                         self.set_status(format!("✗ {}", e));
+                        false
                     }
                 }
             }
@@ -779,14 +805,19 @@ impl ToolApp {
                         self.log
                             .push(LogLevel::Success, format!("[{}] {}", tool_key, msg));
                         self.set_status(format!("✓ {} {} linked", tool_key, label));
+                        true
                     }
-                    Ok((false, msg)) => self.set_status(msg),
+                    Ok((false, msg)) => {
+                        self.set_status(msg);
+                        false
+                    }
                     Err(e) => {
                         self.log.push(
                             LogLevel::Error,
                             format!("[{}] Link {} failed: {}", tool_key, label, e),
                         );
                         self.set_status(format!("✗ {}", e));
+                        false
                     }
                 }
             }
@@ -797,7 +828,7 @@ impl ToolApp {
                         format!("[{}] Failed to remove wrong link: {}", tool_key, e),
                     );
                     self.set_status(format!("✗ Failed to remove wrong link: {}", e));
-                    return;
+                    return false;
                 }
                 match linker::create_link_quiet(&link_path, &target, label, is_dir) {
                     Ok((true, msg)) => {
@@ -806,19 +837,24 @@ impl ToolApp {
                             format!("[{}] Repaired: {}", tool_key, msg),
                         );
                         self.set_status(format!("✓ {} {} repaired", tool_key, label));
+                        true
                     }
-                    Ok((false, msg)) => self.set_status(msg),
+                    Ok((false, msg)) => {
+                        self.set_status(msg);
+                        false
+                    }
                     Err(e) => {
                         self.log.push(
                             LogLevel::Error,
                             format!("[{}] Repair failed: {}", tool_key, e),
                         );
                         self.set_status(format!("✗ {}", e));
+                        false
                     }
                 }
             }
             LinkStatus::Blocked => {
-                self.handle_blocked_link(tool_key, &link_path, &target, is_dir, label);
+                self.handle_blocked_link(tool_key, &link_path, &target, is_dir, label)
             }
         }
     }
@@ -830,7 +866,7 @@ impl ToolApp {
         target: &std::path::Path,
         is_dir: bool,
         label: &str,
-    ) {
+    ) -> bool {
         use super::log::LogLevel;
 
         if is_dir {
@@ -866,8 +902,12 @@ impl ToolApp {
                                 "✓ {} {} migrated and linked",
                                 tool_key, label
                             ));
+                            true
                         }
-                        Ok((false, msg)) => self.set_status(msg),
+                        Ok((false, msg)) => {
+                            self.set_status(msg);
+                            false
+                        }
                         Err(e) => {
                             self.log.push(
                                 LogLevel::Error,
@@ -877,26 +917,19 @@ impl ToolApp {
                                 ),
                             );
                             self.set_status(format!("✗ Link failed after migration: {}", e));
+                            false
                         }
                     }
                 }
                 Err(e) => {
                     self.log.push(
                         LogLevel::Error,
-                        format!("[{}] Migration failed: {}", tool_key, e),
+                        format!("[{}] Migration failed: {:#}", tool_key, e),
                     );
-                    self.set_status(format!("✗ Migration failed: {}", e));
+                    self.set_status(format!("✗ Migration failed: {:#}", e));
+                    false
                 }
             }
-        } else if !target.exists() {
-            let msg = format!(
-                "{} not linked: {} does not exist",
-                label,
-                contract_tilde(target)
-            );
-            self.log
-                .push(LogLevel::Error, format!("[{}] {}", tool_key, msg));
-            self.set_status(format!("✗ {}", msg));
         } else {
             let backup = linker::backup_path(link_path);
             match std::fs::rename(link_path, &backup) {
@@ -918,8 +951,12 @@ impl ToolApp {
                                 "✓ {} {} backed up and linked",
                                 tool_key, label
                             ));
+                            true
                         }
-                        Ok((false, msg)) => self.set_status(msg),
+                        Ok((false, msg)) => {
+                            self.set_status(msg);
+                            false
+                        }
                         Err(e) => {
                             let msg = match std::fs::rename(&backup, link_path) {
                                 Ok(()) => {
@@ -935,6 +972,7 @@ impl ToolApp {
                             };
                             self.log.push(LogLevel::Error, msg);
                             self.set_status(format!("✗ Link failed: {}", e));
+                            false
                         }
                     }
                 }
@@ -944,6 +982,7 @@ impl ToolApp {
                         format!("[{}] Backup failed: {}", tool_key, e),
                     );
                     self.set_status(format!("✗ Backup failed: {}", e));
+                    false
                 }
             }
         }
@@ -951,15 +990,16 @@ impl ToolApp {
 
     /// After unlinking, leave the tool with real copies of what AGM was providing
     /// (the same semantics as `agm tool unlink`), so it keeps working without AGM.
+    /// Returns false when that failed.
     fn recover_after_unlink(
         &mut self,
         tool_key: &str,
         field: &LinkField,
         link_path: &std::path::Path,
-    ) {
+    ) -> bool {
         use super::log::LogLevel;
         let Some((_, target, is_dir, label)) = self.get_link_paths(tool_key, field) else {
-            return;
+            return false;
         };
         match linker::detach_copy(&target, link_path, is_dir) {
             Ok(true) => self.log.push(
@@ -967,11 +1007,15 @@ impl ToolApp {
                 format!("[{}] Copied {} back into the tool", tool_key, label),
             ),
             Ok(false) => {}
-            Err(e) => self.log.push(
-                LogLevel::Error,
-                format!("[{}] Copying {} back failed: {}", tool_key, label, e),
-            ),
+            Err(e) => {
+                self.log.push(
+                    LogLevel::Error,
+                    format!("[{}] Copying {} back failed: {:#}", tool_key, label, e),
+                );
+                return false;
+            }
         }
+        true
     }
 
     fn toggle_all_links(&mut self, tool_key: &str) {
@@ -1017,6 +1061,7 @@ impl ToolApp {
         }
 
         let tk = tool_key.to_string();
+        let (mut ok, mut failed) = (0, 0);
         if linked_count == fields.len() {
             // All enabled features linked → unlink all
             for f in &fields {
@@ -1025,7 +1070,11 @@ impl ToolApp {
                         linker::check_link(&link_path, &target, is_dir),
                         LinkStatus::Linked
                     ) {
-                        self.toggle_link(&tk, f);
+                        if self.toggle_link(&tk, f) {
+                            ok += 1;
+                        } else {
+                            failed += 1;
+                        }
                     }
                 }
             }
@@ -1037,10 +1086,21 @@ impl ToolApp {
                         linker::check_link(&link_path, &target, is_dir),
                         LinkStatus::Linked
                     ) {
-                        self.toggle_link(&tk, f);
+                        if self.toggle_link(&tk, f) {
+                            ok += 1;
+                        } else {
+                            failed += 1;
+                        }
                     }
                 }
             }
+        }
+        // Each toggle overwrites the status line, so a failure would otherwise go unseen.
+        if failed > 0 {
+            self.set_status(format!(
+                "⚠ {}: {} ok, {} failed (see the log)",
+                tk, ok, failed
+            ));
         }
     }
 
@@ -1093,112 +1153,24 @@ impl ToolApp {
         if enabling {
             // Remove from disabled list first
             self.config.agm.disabled.retain(|d| d != feature);
+        }
 
-            // Link for all installed tools
-            for key in &tool_keys {
-                if let Some((link_path, target, is_dir, _)) = self.get_link_paths(key, &link_field)
+        // Bring every installed tool to the wanted state
+        for key in &tool_keys {
+            if let Some((link_path, target, is_dir, _)) = self.get_link_paths(key, &link_field) {
+                let status = linker::check_link(&link_path, &target, is_dir);
+                if (status == LinkStatus::Linked) == enabling || self.toggle_link(key, &link_field)
                 {
-                    let status = linker::check_link(&link_path, &target, is_dir);
-                    match status {
-                        LinkStatus::Linked => {
-                            success_count += 1;
-                        }
-                        LinkStatus::Missing | LinkStatus::Broken => {
-                            match linker::create_link_quiet(&link_path, &target, feature, is_dir) {
-                                Ok((true, msg)) => {
-                                    self.log
-                                        .push(LogLevel::Success, format!("[{}] {}", key, msg));
-                                    success_count += 1;
-                                }
-                                Ok((false, msg)) => {
-                                    self.log.push(LogLevel::Info, format!("[{}] {}", key, msg));
-                                    success_count += 1;
-                                }
-                                Err(e) => {
-                                    self.log.push(
-                                        LogLevel::Error,
-                                        format!("[{}] Link {} failed: {}", key, feature, e),
-                                    );
-                                    fail_count += 1;
-                                }
-                            }
-                        }
-                        LinkStatus::Blocked => {
-                            self.handle_blocked_link(key, &link_path, &target, is_dir, feature);
-                            success_count += 1;
-                        }
-                        LinkStatus::Wrong(_) => {
-                            if let Err(e) = crate::platform::remove_link(&link_path) {
-                                self.log.push(
-                                    LogLevel::Error,
-                                    format!("[{}] Remove wrong link failed: {}", key, e),
-                                );
-                                fail_count += 1;
-                                continue;
-                            }
-                            match linker::create_link_quiet(&link_path, &target, feature, is_dir) {
-                                Ok((true, msg)) => {
-                                    self.log.push(
-                                        LogLevel::Success,
-                                        format!("[{}] Repaired: {}", key, msg),
-                                    );
-                                    success_count += 1;
-                                }
-                                Ok((false, msg)) => {
-                                    self.log.push(LogLevel::Info, format!("[{}] {}", key, msg));
-                                    success_count += 1;
-                                }
-                                Err(e) => {
-                                    self.log.push(
-                                        LogLevel::Error,
-                                        format!("[{}] Repair failed: {}", key, e),
-                                    );
-                                    fail_count += 1;
-                                }
-                            }
-                        }
-                    }
+                    success_count += 1;
+                } else {
+                    fail_count += 1;
                 }
             }
-        } else {
-            // Unlink for all installed tools
-            for key in &tool_keys {
-                if let Some((link_path, target, is_dir, _)) = self.get_link_paths(key, &link_field)
-                {
-                    let status = linker::check_link(&link_path, &target, is_dir);
-                    match status {
-                        LinkStatus::Linked => {
-                            match linker::remove_link_quiet(&link_path, &target, feature, is_dir) {
-                                Ok((true, msg)) => {
-                                    self.log
-                                        .push(LogLevel::Success, format!("[{}] {}", key, msg));
-                                    self.recover_after_unlink(key, &link_field, &link_path);
-                                    success_count += 1;
-                                }
-                                Ok((false, msg)) => {
-                                    self.log.push(LogLevel::Info, format!("[{}] {}", key, msg));
-                                    success_count += 1;
-                                }
-                                Err(e) => {
-                                    self.log.push(
-                                        LogLevel::Error,
-                                        format!("[{}] Unlink {} failed: {}", key, feature, e),
-                                    );
-                                    fail_count += 1;
-                                }
-                            }
-                        }
-                        _ => {
-                            success_count += 1;
-                        }
-                    }
-                }
-            }
+        }
 
-            // Add to disabled list
-            if !self.config.agm.disabled.contains(&feature.to_string()) {
-                self.config.agm.disabled.push(feature.to_string());
-            }
+        // Add to disabled list
+        if !enabling && !self.config.agm.disabled.contains(&feature.to_string()) {
+            self.config.agm.disabled.push(feature.to_string());
         }
 
         // Save config
@@ -2589,6 +2561,120 @@ mod tests {
 
         assert_eq!(std::fs::read_to_string(&prompt).unwrap(), "my-own-prompt");
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+    }
+
+    /// One installed tool and an existing central store, all under `tmp`. Every test must save
+    /// to the returned config path, never to the real one.
+    fn app_in(tmp: &std::path::Path) -> (ToolApp, std::path::PathBuf) {
+        let dir = tmp.join("claude");
+        std::fs::create_dir(&dir).unwrap();
+        let tool = test_tool_config("Claude Code", &dir.to_string_lossy(), false);
+        let mut config = test_config_with_tools(vec![("claude", tool)]);
+        let at = |name: &str| tmp.join(name).to_string_lossy().into_owned();
+        config.agm.prompt_source = at("MASTER.md");
+        config.agm.skills_source = at("store/skills");
+        config.agm.agents_source = at("store/agents");
+        config.agm.commands_source = at("store/commands");
+        config.agm.source_dir = at("source");
+        std::fs::write(tmp.join("MASTER.md"), "central").unwrap();
+        for kind in ["skills", "agents", "commands"] {
+            std::fs::create_dir_all(tmp.join("store").join(kind)).unwrap();
+        }
+        let app = ToolApp::new(config, Some(tmp.join("config.toml")));
+        (app, dir)
+    }
+
+    fn status(app: &ToolApp) -> String {
+        let line = app.status_message.to_line();
+        line.spans.iter().map(|s| s.content.as_ref()).collect()
+    }
+
+    /// A real skills directory that cannot be migrated: the store's parent is a file.
+    fn block_migration(tmp: &std::path::Path, dir: &std::path::Path) {
+        std::fs::write(tmp.join("source"), "not a directory").unwrap();
+        std::fs::create_dir_all(dir.join("skills/foo")).unwrap();
+        std::fs::write(dir.join("skills/foo/SKILL.md"), "body").unwrap();
+    }
+
+    /// Nested deeper than the copy-back allows, so unlinking cannot copy it.
+    fn block_copy_back(tmp: &std::path::Path) {
+        let deep: std::path::PathBuf = std::iter::repeat_n("d", 40).collect();
+        std::fs::create_dir_all(tmp.join("store/skills").join(deep)).unwrap();
+    }
+
+    #[test]
+    fn a_missing_central_prompt_creates_and_removes_nothing() {
+        let tmp = TempDir::new().unwrap();
+        let (mut app, dir) = app_in(tmp.path());
+        std::fs::remove_file(tmp.path().join("MASTER.md")).unwrap();
+
+        app.toggle_link("claude", &LinkField::Prompt);
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
+        assert!(status(&app).contains("does not exist"), "{}", status(&app));
+
+        app.config.agm.disabled.push("prompt".to_string());
+        app.execute_toggle_feature("prompt", true);
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
+        assert!(status(&app).contains("1 failed"), "{}", status(&app));
+
+        // A Windows file link has no target to read, so `wrong` exists only where links dangle.
+        if crate::platform::links_can_dangle() {
+            let own = tmp.path().join("dotfiles.md");
+            std::fs::write(&own, "my-own-prompt").unwrap();
+            crate::platform::link_file(&own, &dir.join("PROMPT.md")).unwrap();
+            app.toggle_link("claude", &LinkField::Prompt);
+            let kept = std::fs::read_to_string(dir.join("PROMPT.md"));
+            assert_eq!(kept.unwrap(), "my-own-prompt");
+        }
+    }
+
+    #[test]
+    fn enabling_a_feature_counts_a_failed_migration() {
+        let tmp = TempDir::new().unwrap();
+        let (mut app, dir) = app_in(tmp.path());
+        block_migration(tmp.path(), &dir);
+        app.config.agm.disabled.push("skills".to_string());
+
+        app.execute_toggle_feature("skills", true);
+
+        assert!(status(&app).contains("1 failed"), "{}", status(&app));
+        assert!(dir.join("skills/foo/SKILL.md").exists());
+    }
+
+    #[test]
+    fn linking_a_whole_tool_reports_a_failed_feature() {
+        let tmp = TempDir::new().unwrap();
+        let (mut app, dir) = app_in(tmp.path());
+        block_migration(tmp.path(), &dir);
+
+        app.toggle_all_links("claude");
+
+        let s = status(&app);
+        assert!(s.contains("3 ok") && s.contains("1 failed"), "{s}");
+    }
+
+    #[test]
+    fn unlinking_reports_a_failed_copy_back() {
+        let tmp = TempDir::new().unwrap();
+        let (mut app, _) = app_in(tmp.path());
+        block_copy_back(tmp.path());
+
+        app.toggle_link("claude", &LinkField::Skills);
+        assert!(status(&app).contains('✓'), "{}", status(&app));
+        app.toggle_link("claude", &LinkField::Skills);
+        assert!(status(&app).contains('✗'), "{}", status(&app));
+    }
+
+    #[test]
+    fn disabling_a_feature_counts_a_failed_copy_back() {
+        let tmp = TempDir::new().unwrap();
+        let (mut app, _) = app_in(tmp.path());
+        block_copy_back(tmp.path());
+        app.toggle_link("claude", &LinkField::Skills);
+
+        app.execute_toggle_feature("skills", false);
+
+        assert!(status(&app).contains("1 failed"), "{}", status(&app));
     }
 
     #[test]

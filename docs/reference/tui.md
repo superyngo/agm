@@ -45,7 +45,9 @@ Actions available from the list: toggle a **Feature** globally, link/unlink one 
 whole tool, edit any settings/auth/mcp file, edit the tool's own TOML section, and edit a central
 path through an inline path editor. Editing a missing file first asks whether to create it.
 Link operations use `linker::create_link_quiet` / `remove_link_quiet` so results land in the log
-popup instead of the terminal.
+popup instead of the terminal. A failed migration or copy-back counts as a failure: toggling a
+**Feature** globally or linking a whole tool then ends with `⚠ … N ok, N failed`. When the central
+**Prompt** file does not exist, linking the prompt changes nothing and shows an error.
 
 ## Source Manager screen (`agm source`)
 
