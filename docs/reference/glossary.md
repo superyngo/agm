@@ -92,9 +92,14 @@ or `Conflict` — the last meaning a different **Source** already owns that name
 (`SkillInstallStatus`). It is computed from the filesystem at read time, never stored.
 _Avoid_: Enabled, active, linked (that is **Link status**, a different axis).
 
+**New**:
+An **Item** of a repo **Source** that waits for the user's choice: `NotInstalled` and not in the
+**Blocklist**. Derived on every scan, never stored.
+_Avoid_: Updated, unread.
+
 **Blocklist**:
 The `.agm_uninstalled` file kept beside the **Central store**'s directories, listing
-skill names (bare) and agent/command names (`agent:`/`command:` prefixed) the user explicitly uninstalled so a later `agm source update` does not re-install them.
+skill names (bare) and agent/command names (`agent:`/`command:` prefixed) the user uninstalled or declined, so they are not listed as **New** again.
 _Avoid_: Denylist, ignore file, exclusions.
 
 **Preload chars**:

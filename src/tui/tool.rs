@@ -2642,6 +2642,27 @@ mod tests {
         std::fs::create_dir_all(tmp.join("store/skills").join(deep)).unwrap();
     }
 
+    /// Disabling leaves the tool a copy; enabling again must not import that copy.
+    #[test]
+    fn disabling_and_enabling_a_feature_does_not_multiply_the_store() {
+        let tmp = TempDir::new().unwrap();
+        let (mut app, dir) = app_in(tmp.path());
+        std::fs::create_dir_all(dir.join("skills/foo")).unwrap();
+        std::fs::write(dir.join("skills/foo/SKILL.md"), "body").unwrap();
+        app.toggle_link("claude", &LinkField::Skills);
+
+        for _ in 0..2 {
+            app.execute_toggle_feature("skills", false);
+            assert!(!crate::platform::is_dir_link(&dir.join("skills")));
+            app.execute_toggle_feature("skills", true);
+            assert!(crate::platform::is_dir_link(&dir.join("skills")));
+        }
+
+        let store = std::fs::read_dir(tmp.path().join("store/skills")).unwrap();
+        let names: Vec<_> = store.map(|e| e.unwrap().file_name()).collect();
+        assert_eq!(names, ["foo"]);
+    }
+
     #[test]
     fn a_missing_central_prompt_creates_and_removes_nothing() {
         let tmp = TempDir::new().unwrap();

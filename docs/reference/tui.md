@@ -56,8 +56,10 @@ Rows: three category headers — Skills, Agents, Commands — each expanding int
 each expanding into **Item** rows. Headers carry an `[installed/total]` count; source headers
 carry a kind icon and label (`Repo`, `Local`, `Migrated`). Globally disabled **Feature**s are
 greyed out and actions on their items are guarded with a warning status message. Item rows show a
-selection marker, the cursor caret, an **Install status** icon (`✓` installed, `○` not installed,
-`✗` conflict), the name padded to 30 columns, and the status word.
+selection marker, the cursor caret, an **Install status** icon (`✓` installed, `✗` not installed,
+`⚡` conflict), the name padded to 30 columns, and the status word.
+**New** **Item**s say `new` instead, and the headers above them add `N new`. They stay listed until
+they are installed (`l`) or skipped (`x`); opening the screen pulls but installs nothing.
 
 Fuzzy search (`/`) filters the list and highlights the matched characters in the name.
 
@@ -99,7 +101,7 @@ central content, exactly like `agm tool unlink` (`linker::detach_copy`).
 `git` work never runs on the UI thread. `spawn_update` and `spawn_add` run
 `skills::update_all_with_progress`, `clone_or_pull`, or `add_local_copy` on a thread and send
 `TaskEvent`s over an `mpsc` channel: per-repo start/complete, streamed git output lines, and a
-done event carrying the new **Item** counts. The main loop drains the channel non-blockingly
+done event with the result. The main loop drains the channel non-blockingly
 every tick, appends to the log, updates footer progress, and calls `refresh()` on completion.
 
 ## Log

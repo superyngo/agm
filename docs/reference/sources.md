@@ -37,8 +37,8 @@ are the file stem, sorted alphabetically.
 
 **Source** kind is decided by directory name at the top of `source/`: `local` and `agm_tools`
 are containers whose children are the sources; every other directory is a repo source, with its
-URL read from `git remote`. Sources are sorted by name; a `Migrated` source is displayed as
-`agm_tools/<tool key>`.
+URL read from `git remote` only where it is shown or matched (`repo_url`); a scan runs no
+`git`. Sources are sorted by name; a `Migrated` source is displayed as `agm_tools/<tool key>`.
 
 ## Install status
 
@@ -64,8 +64,10 @@ installed.
 | `uninstall_agent` / `uninstall_command` | remove the link and add `agent:<name>` / `command:<name>` to the **Blocklist**. |
 | `unlink_skill` / `unlink_agent` / `unlink_command` | remove the link only — no **Blocklist** entry. Used by `delete_source` and `rename_source`, which are not user intent to keep an item out. |
 
-The **Blocklist** exists so that `agm source update`, which re-scans and installs newly appeared
-**Skill**s, does not resurrect something the user deliberately removed. An explicit install
+An **Item** is **New** when it belongs to a repo **Source**, is `NotInstalled`, and is not in the
+**Blocklist** (`ItemInfo::is_new`). Nothing installs a **New** **Item** by itself: it is listed until
+the user installs it or declines it. `decline_item` adds the **Blocklist** entry without touching any
+link; it does nothing when the name is installed. An explicit install
 clears the entry. Skills are stored under their bare name; agents and commands are prefixed
 (`agent:`, `command:`) so the kinds never shadow each other.
 
@@ -97,11 +99,13 @@ and `agm source list`, and at the end of `agm source update`.
 
 ## Update
 
-`update_all_with_progress` deduplicates repos by git root, `git pull`s each, then re-syncs links:
-newly appeared **Item**s are installed unless blocklisted, and broken links are pruned. Progress
-arrives as `UpdateProgress::RepoStart` / `RepoComplete` / `AllDone { total, updated, new_skills,
-new_agents, new_commands }`. Non-git sources (`local`, `agm_tools`) are skipped entirely
-(neither pulled nor re-synced).
+`update_all_with_progress` deduplicates repos by git root, `git pull`s each, then prunes broken
+links. Installed **Agent**s and **Command**s are noted before a pull (`FileLinks`) and linked again
+after it when they no longer match their source: git replaces changed files, which breaks a Windows
+hardlink. The same happens when `clone_or_pull` pulls an existing repo. A `git pull` run by hand is
+not covered. The update installs nothing: what a pull brings shows up as **New** in the next scan. Progress
+arrives as `UpdateProgress::RepoStart` / `RepoComplete` / `AllDone { total, updated }`. Non-git sources (`local`,
+`agm_tools`) are skipped entirely.
 
 ## Delete and rename
 
@@ -130,6 +134,10 @@ one is used. An item with the same name but different content is imported as `<t
 An item that really lives outside the tool's directory (a symlink, or anything under a symlinked
 parent) is never moved: the store links to its real location, so it breaks if that is deleted. A
 symlink to something inside the tool's directory becomes a copy.
+Links inside a **Skill** that lead out of it follow the same rule (`detach_outer_links`): a target in
+the tool's directory is copied into the **Skill**, a relative link to somewhere else becomes absolute.
+One that leads to a directory above the **Skill**, or whose target can't be copied, is left as it is
+and reported.
 `migrate_feature_dir` is the single entry point used by both the CLI and the **Tool Manager**.
 All return `(count, messages)` rather than printing. Afterwards `finish_migration_dir` removes the
 tool's directory only if it is empty; otherwise it is renamed to `<dir>.agm-<timestamp>.bak` so

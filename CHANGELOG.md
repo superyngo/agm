@@ -39,6 +39,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - chore: `cargo update`; `cargo audit` no longer reports vulnerabilities
 - docs: close BACKLOG B64, B67–B69 and B76–B83, archive older Done rows
 - test: compare the saved path, not its separators, so the config test passes on Windows
+- test: run `tests/cli.rs` on a throwaway home instead of the developer's own (part of B72)
+- feat!: list new items from repos instead of installing them; `x` skips them in the Source Manager and `agm source update --all` installs them (closes B70)
+- feat: `agm source add` offers agents and commands in the same selection as skills; without a terminal, several items need `--all`
+- fix: on Windows, installed agents and commands follow their source after an update instead of keeping the old version (B75)
+- perf: scanning sources no longer runs `git` once per repo; with 40 repos `agm tool status` went from 1.0 s to 0.04 s (B73)
+- fix: `agm tool link` keeps relative links inside a migrated skill working when they lead out of the skill (B85)
+- test: cover reserved names, renaming, repeated disable/enable and the update on opening the Source Manager; line coverage is 64%, up from 47% (B72)
+- docs: close BACKLOG B70, B72, B73, B75 and B85, move B74 to Watching, archive older Done rows
 
 ### 2026-12-17
 
