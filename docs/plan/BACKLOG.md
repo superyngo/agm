@@ -33,7 +33,9 @@ B56–B83 come from the [2026-12-23 code audit](../audit/2026-12-23-code-audit.m
 
 ## Pending verification
 
-_None._
+| Item | Closed by | Verifies when | Fallback |
+|---|---|---|---|
+| B86 — GitHub Release page showed the commit message instead of the tag's notes: `actions/checkout` before v6.0.2, without a `ref:` input, replaces the annotated tag with its commit. The publish job in `.github/workflows/release.yml` now fetches the tag again before reading it | `fix: show the tag's notes on the GitHub Release page` (2026-12-23) | The next release's page shows the tag's notes without a manual edit | `gh release edit <tag> --notes-file <file>` |
 
 ## Awaiting external
 
