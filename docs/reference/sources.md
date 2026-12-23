@@ -37,8 +37,8 @@ are the file stem, sorted alphabetically.
 
 **Source** kind is decided by directory name at the top of `source/`: `local` and `agm_tools`
 are containers whose children are the sources; every other directory is a repo source, with its
-URL read from `git remote` only where it is shown or matched (`repo_url`); a scan runs no
-`git`. Sources are sorted by name; a `Migrated` source is displayed as `agm_tools/<tool key>`.
+URL read from `git config` (as typed, before any `insteadOf` rule) only where it is shown or
+matched (`repo_url`); a scan runs no `git`. Sources are sorted by name; a `Migrated` source is displayed as `agm_tools/<tool key>`.
 
 ## Install status
 

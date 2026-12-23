@@ -712,3 +712,33 @@ fn reserved_names_are_refused_and_a_rename_keeps_items_installed() {
     assert_eq!(names_in(&source), [""; 0]);
     assert_eq!(store_items(h, "skills"), [""; 0]);
 }
+
+#[test]
+fn a_source_is_found_by_its_typed_url_when_git_rewrites_it() {
+    let home = setup();
+    let h = home.path();
+    let up = h.join("upstream/repo");
+    write(&up.join("one/SKILL.md"), "body");
+    git(&up, &["init", "-q"]);
+    push(&up);
+    let base = h.join("upstream").to_string_lossy().replace('\\', "/");
+    let rule = format!("url.file://{base}/.insteadOf");
+    git(
+        h,
+        &["config", "--file", "rules", &rule, "https://example.com/u/"],
+    );
+    let source = |args: &[&str]| {
+        let mut c = agm(h);
+        c.env("GIT_CONFIG_GLOBAL", h.join("rules"));
+        let run = c.arg("source").args(args).assert().success();
+        String::from_utf8_lossy(&run.get_output().stdout).into_owned()
+    };
+    let url = "https://example.com/u/repo";
+
+    source(&["add", url, "--all"]);
+    source(&["add", url, "--all"]);
+    let out = source(&["list"]);
+    assert!(out.contains(&format!("repo: {url})")), "{out}");
+    source(&["del", url]);
+    assert_eq!(store_items(h, "skills"), [""; 0]);
+}
