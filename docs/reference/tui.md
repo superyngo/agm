@@ -23,6 +23,7 @@ expanded rows, or the log, and the **Source Manager**'s background `git` work ke
 every tick regardless of which screen is on top. Switching *into* the **Source Manager**
 reloads its copy of the config (the **Tool Manager** is the only screen that persists config
 edits to disk), so a change made on the Tool tab is visible immediately after switching.
+When a central path changed, the **Source Manager** rescans the new directories without pulling.
 
 ## Common shape
 

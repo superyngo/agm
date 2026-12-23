@@ -211,7 +211,30 @@ impl App {
     /// changes itself).
     pub(crate) fn sync_config(&mut self, config: Config) {
         self.config = config;
-        self.rebuild_rows();
+        let agm = &self.config.agm;
+        let dirs = [
+            expand_tilde(&agm.skills_source),
+            expand_tilde(&agm.agents_source),
+            expand_tilde(&agm.commands_source),
+            expand_tilde(&agm.source_dir),
+        ];
+        let current = [
+            &self.skills_dir,
+            &self.agents_dir,
+            &self.commands_dir,
+            &self.source_dir,
+        ];
+        if dirs.iter().ne(current) {
+            [
+                self.skills_dir,
+                self.agents_dir,
+                self.commands_dir,
+                self.source_dir,
+            ] = dirs;
+            self.refresh();
+        } else {
+            self.rebuild_rows();
+        }
     }
 
     pub(crate) fn is_modal(&self) -> bool {
@@ -2917,8 +2940,47 @@ fn push_clone_progress(log: &mut super::log::LogBuffer, evt: &skills::CloneProgr
 
 #[cfg(test)]
 mod tests {
-    use super::{row_leaf_key, Category, ListRow};
-    use crate::skills;
+    use super::{row_leaf_key, App, Category, ListRow};
+    use crate::{config::Config, skills};
+
+    /// An app on `<tmp>/<name>/{source,skills,agents,commands}`, without the startup update.
+    fn config_at(tmp: &std::path::Path, name: &str) -> Config {
+        let at = |dir: &str| tmp.join(name).join(dir).to_string_lossy().into_owned();
+        let mut config = Config::default_config();
+        config.agm.source_dir = at("source");
+        config.agm.skills_source = at("skills");
+        config.agm.agents_source = at("agents");
+        config.agm.commands_source = at("commands");
+        config
+    }
+
+    fn app_at(tmp: &std::path::Path, name: &str) -> App {
+        let dir = |d: &str| tmp.join(name).join(d);
+        App::new(
+            config_at(tmp, name),
+            Vec::new(),
+            dir("skills"),
+            dir("agents"),
+            dir("commands"),
+            dir("source"),
+        )
+    }
+
+    #[test]
+    fn changed_central_paths_are_used_at_once() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app_at(tmp.path(), "old");
+        let skill = tmp.path().join("new/source/local/repo/foo");
+        std::fs::create_dir_all(&skill).unwrap();
+        std::fs::write(skill.join("SKILL.md"), "body").unwrap();
+
+        app.sync_config(config_at(tmp.path(), "new"));
+
+        assert_eq!(app.skills_dir, tmp.path().join("new/skills"));
+        assert_eq!(app.source_dir, tmp.path().join("new/source"));
+        assert_eq!(app.groups.len(), 1);
+        assert!(app.background_task.is_none(), "no pull on a path change");
+    }
 
     #[test]
     fn row_leaf_key_maps_leaves_and_skips_headers() {
