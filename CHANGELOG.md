@@ -16,6 +16,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - fix: unlink removes only links that point at the configured store. `agm tool unlink` now leaves links marked `wrong`, and on Windows real prompt files, in place instead of overwriting them with a copy (B59)
 - fix: on Windows, installed agents and commands show as installed instead of `Conflict`, so they can be uninstalled and are cleaned up with their source (B60)
 - docs: close BACKLOG B56 and B59–B62, open B84 (Tool Manager can still create a dangling prompt link), archive five older Done rows
+- fix: `agm tool link` after `agm tool unlink` no longer imports the copied-back skills, agents and commands again under `<tool>_<name>`; a copy identical to the store's item is dropped, an edited one is still imported (B57)
+- fix: `agm tool link` keeps symlinked skills, agents and commands working: items that live outside the tool's directory stay there and the store links to them, instead of moving a relative link that then dangled and was pruned (B58)
+- fix: a failed `agm source add <local path>` removes its partial copy so a retry works, names the file that failed, stops at symlink loops at once, and refuses a directory that contains AGM's source directory (B63)
+- feat!: `agm source del agm_tools/<tool>` is refused unless `--yes` is passed, because that content may be the only copy; other sources are deleted as before (B65)
+- fix: the Tool Manager no longer shows `✓` when a migration or copy-back failed; toggling a feature or a whole tool shows how many failed (B66)
+- fix: with the central prompt missing, the Tool Manager leaves the tool's prompt location as it is instead of creating a dangling link or removing a `wrong` one (B84)
+- docs: close BACKLOG B57, B58, B63, B65, B66 and B84, open B85 (relative links inside a migrated skill), archive six older Done rows
 
 ### 2026-12-17
 

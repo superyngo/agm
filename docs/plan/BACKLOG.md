@@ -11,12 +11,7 @@ B56–B83 come from the [2026-12-23 code audit](../audit/2026-12-23-code-audit.m
 
 | ID | Opened | Verified | Pri | Finding | Evidence | Effort | Acceptance |
 |---|---|---|---|---|---|---|---|
-| B57 | 2026-12-23 | 2026-12-23 | High | H1: unlink then link re-imports every item once per tool | `src/skills.rs` `migrate_tool_dir_quiet`, `migrate_md_dir_quiet` | S–M | Store item count unchanged after an unlink/link cycle; e2e test |
-| B58 | 2026-12-23 | 2026-12-23 | High | H2: migrating a relative symlinked item leaves it dangling, then pruned | `src/skills.rs` `migrate_tool_dir_quiet`, `migrate_md_dir_quiet` | S | Item still resolves after two links; e2e test |
-| B63 | 2026-12-23 | 2026-12-23 | Medium | M2: failed local `source add` leaves a partial copy that blocks the retry | `src/skills.rs` `add_local_copy`, `copy_dir_recursive` | S | Failed add leaves nothing behind |
 | B64 | 2026-12-23 | 2026-12-23 | Medium | M3: `local` and `agm_tools` accepted as source names | `src/skills.rs` `validate_source_name` | XS | Both rejected by add and rename |
-| B65 | 2026-12-23 | 2026-12-23 | Medium | M4: CLI `source del agm_tools/<tool>` deletes the only copy without asking | `src/main.rs` `source_del` | S | Refused without an explicit confirmation |
-| B66 | 2026-12-23 | 2026-12-23 | Medium | M5: TUI reports success when migration or copy-back failed | `src/tui/tool.rs` `execute_toggle_feature`, `recover_after_unlink` | S | Failures counted and shown |
 | B67 | 2026-12-23 | 2026-12-23 | Medium | M6: central path change in the Tool tab does not reach the Source tab | `src/tui/source.rs` `sync_config` | XS | Source tab uses the new directories at once |
 | B68 | 2026-12-23 | 2026-12-23 | Medium | M7: TUI config save replaces a symlinked config and overwrites outside edits | `src/config.rs` `save_to`; `src/tui/tool.rs` section editor | S | Symlink kept; outside edit survives a save |
 | B69 | 2026-12-23 | 2026-12-23 | Medium | M8: `agm source update` exits 0 when pulls fail | `src/main.rs` `source_update` | XS | Non-zero exit on any failed pull |
@@ -34,7 +29,7 @@ B56–B83 come from the [2026-12-23 code audit](../audit/2026-12-23-code-audit.m
 | B81 | 2026-12-23 | 2026-12-23 | Low | L6: dead code and a stale comment | `src/platform.rs` `check_link_capability`; `src/tui/background.rs` `spawn_with`, `OperationResult` | XS | Removed |
 | B82 | 2026-12-23 | 2026-12-23 | Low | L7: doc drift in cli.md, sources.md and the `AGENTS.md` guide version | `docs/reference/cli.md`, `docs/reference/sources.md`, `AGENTS.md` | XS | Docs match the code |
 | B83 | 2026-12-23 | 2026-12-23 | Low | L8: README install commands contain `YOUR_USERNAME`; no `LICENSE` | `README.md`, `CONTEXT.md` | XS | Install command works; licence settled by the owner |
-| B84 | 2026-12-23 | 2026-12-23 | Low | With the central prompt missing, the Tool Manager still creates a dangling link when the tool has no prompt or a `wrong` link (found while fixing B62; by reading) | `src/tui/tool.rs` `toggle_link`, `execute_toggle_feature` | XS | Nothing is created or removed, an error is shown; unit test |
+| B85 | 2026-12-23 | 2026-12-23 | Low | A real skill directory holding a relative link to something outside it (`shared -> ../_shared`) has that link broken when it is moved into the store (found while fixing B58; by reading) | `src/skills.rs` `move_into_store` | S | The inner link still resolves after `agm tool link`; e2e test |
 
 ## Pending verification
 
@@ -56,13 +51,13 @@ _None._
 
 | ID | Finding | Closed by |
 |---|---|---|
-| B44 | S2: The four Features are hand-unrolled | `441fe9d` |
-| B45 | S3: Orchestration lives in two front-ends (residual → Watching B54) | `1190538` |
-| B46 | S4: giant functions (residual → Watching B55) | `42cbda1` |
-| B51 | v0.17.0 Windows release jobs failed `link_creates_missing_parent_of_nested_feature_dir`: `dirs::home_dir` ignores `HOME` on Windows, so e2e ran on the real home ([debug note](../debug/2026-11-17-windows-nested-feature-link.md)); verified by the green v0.17.1 Release Build run 44029347488 | `23e9bca` |
-| B52 | `link_migrates_existing_agents_instead_of_deleting` failed only on `i686-pc-windows-msvc` in the v0.17.0 run; same real-home cause, i686 job green in the v0.17.1 run | `23e9bca` |
-| B56 | C1: `agm tool link` deletes a prompt it cannot read (non-UTF-8 or no permission), no backup | `26b4b93` |
 | B59 | H3: unlink removes links and (Windows) plain files that are not AGM's | `6e0dcfb` |
 | B60 | H4: Windows shows installed agents/commands as `Conflict` | `6b1834e` |
 | B61 | H5: no CI on push/PR; Linux and macOS never run tests | `9a6a0d1` |
 | B62 | M1: link backs up the prompt and creates a dangling link when the central prompt is missing | `c9ec8a8` |
+| B57 | H1: unlink then link re-imports every item once per tool | `f407d12` |
+| B58 | H2: migrating a relative symlinked item leaves it dangling, then pruned | `376ca31` |
+| B63 | M2: failed local `source add` leaves a partial copy that blocks the retry | `16a3d7a` |
+| B65 | M4: CLI `source del agm_tools/<tool>` deletes the only copy without asking | `4ef4c67` |
+| B66 | M5: TUI reports success when migration or copy-back failed | `30d2712` |
+| B84 | With the central prompt missing, the Tool Manager still creates a dangling link when the tool has no prompt or a `wrong` link (found while fixing B62; by reading) | `30d2712` |

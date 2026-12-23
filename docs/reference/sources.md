@@ -90,7 +90,9 @@ agents) and `agm source list`/`update` (all three).
   forwarded as `CloneProgress::GitLine` events**, never inherited, so a TUI's display is never
   corrupted — pinned by `tests/source_ops.rs::clone_or_pull_routes_errors_through_callback_not_stdout`.
 - `add_local_copy` **scans before copying** and errors if the directory contains no **Skill**;
-  the original directory is left untouched.
+  the original directory is left untouched. It refuses a directory that contains `source/` itself.
+  When the copy fails (a broken symlink, a symlink loop, an unreadable file) the partial copy is
+  removed and the error names the path.
 
 ## Update
 
@@ -121,6 +123,12 @@ When `agm tool link` finds real content where a **Skill** link belongs, `migrate
 moves it into `source/agm_tools/<tool key>/` and links the migrated skills into the **Central
 store**. `agents/` and `commands/` use `migrate_agents_dir_quiet` / `migrate_commands_dir_quiet`,
 which skip the tool's `prompt_filename` so a `CLAUDE.md` is never adopted as an **Agent**.
+An item the **Central store** already has under the same name with the same content (typically
+the copy left by `agm tool unlink`) is not imported: the tool's copy is removed and the store's
+one is used. An item with the same name but different content is imported as `<tool key>_<name>`.
+An item that really lives outside the tool's directory (a symlink, or anything under a symlinked
+parent) is never moved: the store links to its real location, so it breaks if that is deleted. A
+symlink to something inside the tool's directory becomes a copy.
 `migrate_feature_dir` is the single entry point used by both the CLI and the **Tool Manager**.
 All return `(count, messages)` rather than printing. Afterwards `finish_migration_dir` removes the
 tool's directory only if it is empty; otherwise it is renamed to `<dir>.agm-<timestamp>.bak` so

@@ -33,7 +33,7 @@ default handling.
 | `agm source add <source> [-n\|--name <name>] [--all]` | prompts | Add a **Source** from a URL, `user/repo` shorthand, or local path. |
 | `agm source update` | no | `git pull` every repo **Source**, then re-sync links. |
 | `agm source list` | no | List every **Source** with its **Item**s. |
-| `agm source del <target>` | no | Delete a **Source** by directory name or repo URL. |
+| `agm source del <target> [--yes]` | no | Delete a **Source** by directory name or repo URL. Content migrated from a **Tool** (`agm_tools/<tool key>`) may be the only copy, so it is refused without `--yes`. |
 | `agm source rename <old> <new>` | no | Rename a **Source** directory and relink its installed **Item**s. |
 
 There is no top-level `agm link` / `agm status`; those are `agm tool` subcommands. Older short
@@ -59,7 +59,7 @@ Per-**Feature** pre-handling before the link is created:
 |---|---|---|
 | Correct link | left alone (`skip … already linked`) | left alone |
 | Link to a different target | old link removed, relinked | old link removed, relinked |
-| Real directory with content | recognised items **migrated** to `source/agm_tools/<tool key>/` (`agents/`, `commands/` subdirectories for those kinds); anything left behind (unrecognised files, the tool's own copy of an item already in the store) is kept by renaming the directory to `<dir>.agm-<YYYYMMDD_HHMMSS>.bak` and reported | n/a |
+| Real directory with content | recognised items **migrated** to `source/agm_tools/<tool key>/` (`agents/`, `commands/` subdirectories for those kinds); an item the store already has with identical content is dropped instead of imported again; an item that is a symlink to somewhere else stays there and the store links to it; anything left behind (unrecognised files, the tool's own copy of an item already in the store) is kept by renaming the directory to `<dir>.agm-<YYYYMMDD_HHMMSS>.bak` and reported | n/a |
 | Empty real directory | removed, then linked | n/a |
 | Real file with content, or one that cannot be read as UTF-8 text | n/a | renamed to `<name>.<YYYYMMDD_HHMMSS>.bak`, then linked |
 | Real file that is blank | n/a | deleted, then linked |

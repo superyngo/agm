@@ -181,7 +181,7 @@ In the **Tool Manager**, additional keys: `e` edit file or path, `l` toggle link
 - `agm source add <source>` - Add a source repo by URL, `user/repo` shorthand, or local path
 - `agm source update` - Update all source repos
 - `agm source list` - List all sources with skills & agents
-- `agm source del <name|url>` - Delete a source
+- `agm source del <name|url>` - Delete a source (add `--yes` for content migrated from a tool, `agm_tools/<tool>`)
 - `agm source rename <old> <new>` - Rename a source folder and relink installed items
 - `agm source add -n,--name <name> <source>` - Override the cloned/copied directory name
 
