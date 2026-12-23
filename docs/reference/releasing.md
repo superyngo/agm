@@ -82,6 +82,14 @@ the release body.
 - Rate-limited to 4 requests/minute (free public API).
 - Upload only: results appear asynchronously on VirusTotal and never block the release.
 
+## Pinned tools
+
+Actions are pinned to a commit with the version in a comment, and `cross` to a commit
+(`CROSS_REV`), so a changed upstream tag cannot change a release. Nothing updates them
+automatically. After changing the workflow, try it with a draft: run it manually from the branch
+with an unused tag such as `v0.0.0-trial` and "Create as draft release" ticked. A draft is not
+public and creates no tag; delete it afterwards.
+
 ## Post-Release
 
 After a release is created:

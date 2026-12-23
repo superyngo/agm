@@ -17,8 +17,7 @@ on:
         default: false
 
 permissions:
-  contents: write
-  actions: write
+  contents: read
 
 env:
   CARGO_TERM_COLOR: always
@@ -89,18 +88,24 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.target }}
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal --target ${{ matrix.target }}
+          rustup default stable
 
       - name: Install cross (for musl targets)
         if: matrix.target == 'i686-unknown-linux-musl' || matrix.target == 'armv7-unknown-linux-musleabihf' || matrix.target == 'aarch64-unknown-linux-musl'
+        env:
+          # main on 2026-12-15; the last release, 0.2.5, is from 2023.
+          CROSS_REV: 17db83221de3a263e30ffadd82f8f87ba80fd25b
         run: |
           for attempt in 1 2 3; do
-            if cargo install cross --git https://github.com/cross-rs/cross; then
+            if cargo install cross --git https://github.com/cross-rs/cross --rev "$CROSS_REV" --locked; then
               exit 0
             fi
             if [ "$attempt" -eq 3 ]; then
@@ -224,14 +229,14 @@ jobs:
 
       - name: Upload artifacts (Unix)
         if: matrix.os != 'windows-latest'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ${{ matrix.asset_name }}
           path: ${{ matrix.asset_name }}.tar.gz
 
       - name: Upload artifacts (Windows)
         if: matrix.os == 'windows-latest'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ${{ matrix.asset_name }}
           path: ${{ matrix.asset_name }}.zip
@@ -241,16 +246,18 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     environment: release
+    permissions:
+      contents: write # create the release
     env:
       VT_API_KEY: ${{ secrets.VT_API_KEY }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           fetch-depth: 0
 
       - name: Download all artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           path: artifacts
 
@@ -286,7 +293,7 @@ jobs:
       - name: VirusTotal scan (Windows)
         id: virustotal
         if: env.VT_API_KEY != ''
-        uses: crazy-max/ghaction-virustotal@v5
+        uses: crazy-max/ghaction-virustotal@f1336121fcf007c1be06694d681d6ed959ed2ac4 # v5.1.0
         with:
           vt_api_key: ${{ env.VT_API_KEY }}
           request_rate: 4
@@ -314,10 +321,16 @@ jobs:
 
       - name: Get tag message
         id: tag_message
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
         run: |
           # Get current tag name (supports manual trigger and push tag)
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            TAG_NAME="${{ github.event.inputs.tag }}"
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            TAG_NAME="$INPUT_TAG"
+            if ! [[ "$TAG_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+[A-Za-z0-9.-]*$ ]]; then
+              echo "Not a release tag: $TAG_NAME"
+              exit 1
+            fi
             echo "Manual trigger with tag: $TAG_NAME"
           else
             TAG_NAME=${GITHUB_REF#refs/tags/}
@@ -346,7 +359,7 @@ jobs:
           echo "Tag message retrieved successfully"
 
       - name: Create Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           tag_name: ${{ steps.tag_message.outputs.tag_name }}
           files: release_files/*
