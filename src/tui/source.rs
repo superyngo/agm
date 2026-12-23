@@ -290,14 +290,6 @@ impl App {
                         self.refresh();
                         self.set_status("Update complete");
                     }
-                    TaskEvent::OperationResult { message, success } => {
-                        let level = if success {
-                            super::log::LogLevel::Success
-                        } else {
-                            super::log::LogLevel::Error
-                        };
-                        self.log.push(level, message);
-                    }
                     TaskEvent::CloneLine { line, is_err } => {
                         let level = if is_err {
                             super::log::LogLevel::Warning

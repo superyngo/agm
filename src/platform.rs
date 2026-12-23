@@ -6,17 +6,6 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
-/// Result of checking the system's ability to create links.
-#[allow(dead_code)]
-pub enum LinkCapability {
-    /// Full junction + hardlink support
-    Full,
-    /// Partial support with explanation
-    Limited(String),
-    /// Cannot create links
-    Unavailable(String),
-}
-
 /// Create a directory link (Unix: symlink, Windows: junction).
 /// `target` must be an existing directory on Windows.
 pub fn link_dir(target: &Path, link_path: &Path) -> io::Result<()> {
@@ -62,12 +51,6 @@ pub fn native_separators(display: String) -> String {
 /// Default editor command when $EDITOR is unset.
 pub fn default_editor() -> &'static str {
     sys::DEFAULT_EDITOR
-}
-
-/// Probe the system's ability to create links.
-#[allow(dead_code)]
-pub fn check_link_capability() -> LinkCapability {
-    sys::check_link_capability()
 }
 
 /// True when the Windows Visual C++ Redistributable runtime is present. Always `true` on
@@ -124,10 +107,6 @@ mod sys {
         let ma = fs::metadata(a)?;
         let mb = fs::metadata(b)?;
         Ok(ma.dev() == mb.dev() && ma.ino() == mb.ino())
-    }
-
-    pub fn check_link_capability() -> LinkCapability {
-        LinkCapability::Full
     }
 
     pub fn vcredist_installed() -> bool {
@@ -242,36 +221,6 @@ mod sys {
             Ok(info_a.dwVolumeSerialNumber == info_b.dwVolumeSerialNumber
                 && info_a.nFileIndexHigh == info_b.nFileIndexHigh
                 && info_a.nFileIndexLow == info_b.nFileIndexLow)
-        }
-    }
-
-    #[allow(dead_code)]
-    pub fn check_link_capability() -> LinkCapability {
-        let tmp = std::env::temp_dir().join("agm_capability_check");
-        let _ = fs::remove_dir_all(&tmp);
-        if fs::create_dir_all(&tmp).is_err() {
-            return LinkCapability::Unavailable("Cannot create temp directory".into());
-        }
-
-        let junc_target = tmp.join("junc_target");
-        let junc_link = tmp.join("junc_link");
-        let _ = fs::create_dir(&junc_target);
-        let junc_ok = junction::create(&junc_target, &junc_link).is_ok();
-
-        let hl_src = tmp.join("hl_src.txt");
-        let hl_dst = tmp.join("hl_dst.txt");
-        let _ = fs::write(&hl_src, "test");
-        let hl_ok = fs::hard_link(&hl_src, &hl_dst).is_ok();
-
-        let _ = fs::remove_dir_all(&tmp);
-
-        match (junc_ok, hl_ok) {
-            (true, true) => LinkCapability::Full,
-            (true, false) => LinkCapability::Limited("Cannot create hardlinks".into()),
-            (false, true) => LinkCapability::Limited("Cannot create junctions".into()),
-            (false, false) => LinkCapability::Unavailable(
-                "Cannot create junctions or hardlinks. Check NTFS permissions.".into(),
-            ),
         }
     }
 

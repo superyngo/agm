@@ -20,9 +20,6 @@ pub enum TaskEvent {
         new_agents: usize,
         new_commands: usize,
     },
-    /// Generic operation result (for tool TUI link/unlink etc.)
-    #[allow(dead_code)]
-    OperationResult { message: String, success: bool },
     /// A line of git/clone progress while adding a source.
     CloneLine { line: String, is_err: bool },
     /// Adding a source finished. Counts are items *found* (not installed).
@@ -73,7 +70,6 @@ impl BackgroundTask {
                     self.progress = Some(format!("Updating {}...", name));
                 }
                 TaskEvent::UpdateRepoComplete { .. } => {}
-                TaskEvent::OperationResult { .. } => {}
                 TaskEvent::CloneLine { line, .. } => {
                     self.progress = Some(line.clone());
                 }
@@ -83,47 +79,6 @@ impl BackgroundTask {
         }
         events
     }
-}
-
-/// Spawn a background update. Returns BackgroundTask.
-/// NOTE: This function calls `crate::skills::update_all_with_progress` which doesn't exist yet
-/// (Task 2.1). For now, create the function signature but use a placeholder that we'll wire up later.
-///
-/// The actual wiring will look like:
-/// ```ignore
-/// pub fn spawn_update(
-///     skills_dir: PathBuf,
-///     agents_dir: PathBuf,
-///     source_dir: PathBuf,
-/// ) -> BackgroundTask {
-///     let (tx, rx) = mpsc::channel();
-///     thread::spawn(move || {
-///         crate::skills::update_all_with_progress(&skills_dir, &agents_dir, &source_dir, |progress| {
-///             let event = match progress {
-///                 UpdateProgress::RepoStart { name } => TaskEvent::UpdateRepoStart { name },
-///                 UpdateProgress::RepoComplete { name, success, message } =>
-///                     TaskEvent::UpdateRepoComplete { name, success, message },
-///                 UpdateProgress::AllDone { total, updated, new_skills, new_agents } =>
-///                     TaskEvent::UpdateAllDone { total, updated, new_skills, new_agents },
-///             };
-///             let _ = tx.send(event);
-///         });
-///     });
-///     BackgroundTask::new(rx)
-/// }
-/// ```
-///
-/// For NOW, just implement it with a TODO comment and have it accept a generic closure:
-#[allow(dead_code)]
-pub fn spawn_with<F>(task_fn: F) -> BackgroundTask
-where
-    F: FnOnce(mpsc::Sender<TaskEvent>) + Send + 'static,
-{
-    let (tx, rx) = mpsc::channel();
-    thread::spawn(move || {
-        task_fn(tx);
-    });
-    BackgroundTask::new(rx)
 }
 
 /// Spawn a background update. Returns BackgroundTask.
@@ -233,7 +188,6 @@ pub fn spawn_add(source: String, is_url: bool, source_dir: PathBuf) -> Backgroun
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::Duration;
 
     #[test]
     fn test_poll_drains_events() {
@@ -251,14 +205,9 @@ mod tests {
             message: "Success".to_string(),
         })
         .unwrap();
-        tx.send(TaskEvent::OperationResult {
-            message: "Operation complete".to_string(),
-            success: true,
-        })
-        .unwrap();
 
         let events = task.poll();
-        assert_eq!(events.len(), 3);
+        assert_eq!(events.len(), 2);
 
         // Verify the events are in order
         match &events[0] {
@@ -276,13 +225,6 @@ mod tests {
                 assert_eq!(message, "Success");
             }
             _ => panic!("Expected UpdateRepoComplete"),
-        }
-        match &events[2] {
-            TaskEvent::OperationResult { message, success } => {
-                assert_eq!(message, "Operation complete");
-                assert!(success);
-            }
-            _ => panic!("Expected OperationResult"),
         }
     }
 
@@ -332,32 +274,5 @@ mod tests {
         let events = task.poll();
         assert_eq!(events.len(), 1);
         assert_eq!(task.progress, Some("Updating test-repo...".to_string()));
-    }
-
-    #[test]
-    fn test_spawn_with() {
-        let task = spawn_with(|tx| {
-            tx.send(TaskEvent::OperationResult {
-                message: "Test message".to_string(),
-                success: true,
-            })
-            .unwrap();
-        });
-
-        // Wait briefly for the thread to execute
-        std::thread::sleep(Duration::from_millis(10));
-
-        // Poll to get the event
-        let mut task = task;
-        let events = task.poll();
-
-        assert_eq!(events.len(), 1);
-        match &events[0] {
-            TaskEvent::OperationResult { message, success } => {
-                assert_eq!(message, "Test message");
-                assert!(success);
-            }
-            _ => panic!("Expected OperationResult"),
-        }
     }
 }
