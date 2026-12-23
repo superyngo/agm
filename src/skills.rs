@@ -191,7 +191,8 @@ fn link_points_to(link: &Path, source: &Path, is_dir: bool) -> bool {
         fs::read_link(link).ok()
     };
     let Some(raw) = raw else {
-        return false;
+        // A Windows file link is a hardlink: no target to read, compare identity instead.
+        return !is_dir && platform::same_file(link, source).unwrap_or(false);
     };
     let actual = crate::linker::resolve_link_target(link, raw);
     actual == fs::canonicalize(source).unwrap_or_else(|_| source.to_path_buf())

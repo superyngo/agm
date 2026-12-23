@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - fix: `agm tool link` backs up a tool's prompt it cannot read (not UTF-8, or no permission) instead of deleting it (B56)
 - fix: linking with a missing central prompt leaves the tool's prompt in place; `agm tool link` still links the other features, then exits with an error (B62)
 - fix: unlink removes only links that point at the configured store. `agm tool unlink` now leaves links marked `wrong`, and on Windows real prompt files, in place instead of overwriting them with a copy (B59)
+- fix: on Windows, installed agents and commands show as installed instead of `Conflict`, so they can be uninstalled and are cleaned up with their source (B60)
 
 ### 2026-12-17
 
