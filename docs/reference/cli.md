@@ -61,8 +61,11 @@ Per-**Feature** pre-handling before the link is created:
 | Link to a different target | old link removed, relinked | old link removed, relinked |
 | Real directory with content | recognised items **migrated** to `source/agm_tools/<tool key>/` (`agents/`, `commands/` subdirectories for those kinds); anything left behind (unrecognised files, the tool's own copy of an item already in the store) is kept by renaming the directory to `<dir>.agm-<YYYYMMDD_HHMMSS>.bak` and reported | n/a |
 | Empty real directory | removed, then linked | n/a |
-| Real file with content | n/a | renamed to `<name>.<YYYYMMDD_HHMMSS>.bak`, then linked |
+| Real file with content, or one that cannot be read as UTF-8 text | n/a | renamed to `<name>.<YYYYMMDD_HHMMSS>.bak`, then linked |
 | Real file that is blank | n/a | deleted, then linked |
+
+When the central **Prompt** file does not exist, the **Tool**'s own prompt is left as it is, the
+other **Feature**s are still linked, and that **Tool** counts as failed (non-zero exit).
 
 A **Feature** is skipped when it is listed in `agm.disabled`, or when the **Tool**'s
 corresponding field is empty, or when the resolved link path would collide with the **Config
@@ -73,7 +76,8 @@ dir** itself (a warning is printed and the field skipped, `Config::resolved_link
 For every installed **Tool** and each of the four **Feature**s: remove the link, and if removal
 succeeded, **copy the Central store content back** into the tool's own path
 (`skills::copy_dir_resolved`, which follows symlinks so the tool gets real files, or `fs::copy`
-for the **Prompt**). A path that is not a link is left untouched with a warning. Unlink is
+for the **Prompt**). A path that is not a link, or a link
+that points somewhere other than the store, is left untouched with a warning. Unlink is
 therefore not a pure inverse of link — the tool ends up with real copies, not the pre-AGM
 content. The **Tool Manager** unlinks with the same semantics (`linker::detach_copy`).
 

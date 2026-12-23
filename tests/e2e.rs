@@ -141,3 +141,133 @@ fn link_creates_missing_parent_of_nested_feature_dir() {
     assert!(fs::symlink_metadata(h.join(".gemini/config/skills")).is_ok());
     assert!(fs::symlink_metadata(h.join(".gemini/config/agents")).is_ok());
 }
+
+/// The prompt is a real file that AGM never linked. On Windows a link is a hardlink, which
+/// looks like a plain file, so this must be told apart by file identity.
+#[test]
+fn unlink_leaves_a_never_linked_prompt_alone() {
+    let home = setup();
+    let h = home.path();
+    write(&h.join(".local/share/agm/prompts/MASTER.md"), "central");
+    let prompt = h.join(".claude/CLAUDE.md");
+    write(&prompt, "my-own-prompt");
+    agm(h).args(["tool", "unlink"]).assert().success();
+    assert_eq!(fs::read_to_string(&prompt).unwrap(), "my-own-prompt");
+}
+
+/// The `.bak` files next to Claude's prompt.
+fn prompt_backups(home: &Path) -> Vec<Vec<u8>> {
+    fs::read_dir(home.join(".claude"))
+        .unwrap()
+        .flatten()
+        .filter(|e| {
+            let n = e.file_name().to_string_lossy().to_string();
+            n.starts_with("CLAUDE.md.") && n.ends_with(".bak")
+        })
+        .map(|e| fs::read(e.path()).unwrap())
+        .collect()
+}
+
+#[test]
+fn link_backs_up_a_prompt_that_is_not_utf8() {
+    let big5: &[u8] = b"\xa7\x41\xa6\x6e";
+    let utf16: &[u8] = b"\xff\xfeh\0i\0";
+    for body in [big5, utf16] {
+        let home = setup();
+        let h = home.path();
+        fs::write(h.join(".claude/CLAUDE.md"), body).unwrap();
+        agm(h).args(["tool", "link"]).assert().success();
+        assert_eq!(prompt_backups(h), [body.to_vec()]);
+    }
+}
+
+#[test]
+fn link_backs_up_a_prompt_it_may_not_read() {
+    // Windows has no `chmod`; the non-UTF-8 test covers the same branch there.
+    if !cfg!(unix) {
+        return;
+    }
+    let chmod = |mode: &str, p: &Path| {
+        let ok = std::process::Command::new("chmod")
+            .arg(mode)
+            .arg(p)
+            .status();
+        assert!(ok.unwrap().success());
+    };
+    let home = setup();
+    let h = home.path();
+    let prompt = h.join(".claude/CLAUDE.md");
+    write(&prompt, "secret-prompt");
+    chmod("000", &prompt);
+    agm(h).args(["tool", "link"]).assert().success();
+    for e in fs::read_dir(h.join(".claude")).unwrap().flatten() {
+        if e.file_name().to_string_lossy().ends_with(".bak") {
+            chmod("600", &e.path());
+        }
+    }
+    assert_eq!(prompt_backups(h), [b"secret-prompt".to_vec()]);
+}
+
+#[test]
+fn link_replaces_a_blank_prompt_without_a_backup() {
+    let home = setup();
+    let h = home.path();
+    write(&h.join(".local/share/agm/prompts/MASTER.md"), "central");
+    let prompt = h.join(".claude/CLAUDE.md");
+    write(&prompt, " \n\t\n");
+    agm(h).args(["tool", "link"]).assert().success();
+    assert!(prompt_backups(h).is_empty());
+    assert_eq!(fs::read_to_string(&prompt).unwrap(), "central");
+}
+
+#[test]
+fn link_with_missing_central_prompt_keeps_the_tools_prompt_and_fails() {
+    let home = setup();
+    let h = home.path();
+    fs::remove_file(h.join(".local/share/agm/prompts/MASTER.md")).unwrap();
+    let prompt = h.join(".claude/CLAUDE.md");
+    write(&prompt, "my-own-prompt");
+    write(&h.join(".claude/skills/real/SKILL.md"), "real-skill");
+
+    agm(h).args(["tool", "link"]).assert().failure();
+
+    assert_eq!(fs::read_to_string(&prompt).unwrap(), "my-own-prompt");
+    assert!(prompt_backups(h).is_empty());
+    // The other features are still linked.
+    assert!(h.join(".local/share/agm/skills/real/SKILL.md").is_file());
+    assert!(fs::read_dir(h.join(".claude/agents")).is_ok());
+}
+
+/// Links that point somewhere other than the configured store are not AGM's to remove.
+#[test]
+fn unlink_leaves_links_that_point_elsewhere() {
+    let home = setup();
+    let h = home.path();
+    let store = h.join(".local/share/agm");
+    write(&store.join("prompts/MASTER.md"), "old-central");
+    write(&store.join("skills/old/SKILL.md"), "old-skill");
+    agm(h).args(["tool", "link"]).assert().success();
+
+    // Point the config at other stores: the existing links are now foreign.
+    write(&h.join("other/MASTER.md"), "new-central");
+    write(&h.join("other/skills/new/SKILL.md"), "new-skill");
+    let config = h.join(".config/agm/config.toml");
+    let text = fs::read_to_string(&config)
+        .unwrap()
+        .replace("~/.local/share/agm/prompts/MASTER.md", "~/other/MASTER.md")
+        .replace("~/.local/share/agm/skills", "~/other/skills");
+    fs::write(&config, text).unwrap();
+
+    agm(h).args(["tool", "unlink"]).assert().success();
+
+    assert_eq!(
+        fs::read_to_string(h.join(".claude/CLAUDE.md")).unwrap(),
+        "old-central"
+    );
+    let skills = h.join(".claude/skills");
+    assert_eq!(
+        fs::read_to_string(skills.join("old/SKILL.md")).unwrap(),
+        "old-skill"
+    );
+    assert!(!skills.join("new").exists());
+}

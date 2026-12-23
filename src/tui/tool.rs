@@ -755,22 +755,24 @@ impl ToolApp {
 
         let status = linker::check_link(&link_path, &target, is_dir);
         match status {
-            LinkStatus::Linked => match linker::remove_link_quiet(&link_path, label, is_dir) {
-                Ok((true, msg)) => {
-                    self.log
-                        .push(LogLevel::Success, format!("[{}] {}", tool_key, msg));
-                    self.recover_after_unlink(tool_key, field, &link_path);
-                    self.set_status(format!("✓ {} {} unlinked", tool_key, label));
+            LinkStatus::Linked => {
+                match linker::remove_link_quiet(&link_path, &target, label, is_dir) {
+                    Ok((true, msg)) => {
+                        self.log
+                            .push(LogLevel::Success, format!("[{}] {}", tool_key, msg));
+                        self.recover_after_unlink(tool_key, field, &link_path);
+                        self.set_status(format!("✓ {} {} unlinked", tool_key, label));
+                    }
+                    Ok((false, msg)) => self.set_status(msg),
+                    Err(e) => {
+                        self.log.push(
+                            LogLevel::Error,
+                            format!("[{}] Unlink {} failed: {}", tool_key, label, e),
+                        );
+                        self.set_status(format!("✗ {}", e));
+                    }
                 }
-                Ok((false, msg)) => self.set_status(msg),
-                Err(e) => {
-                    self.log.push(
-                        LogLevel::Error,
-                        format!("[{}] Unlink {} failed: {}", tool_key, label, e),
-                    );
-                    self.set_status(format!("✗ {}", e));
-                }
-            },
+            }
             LinkStatus::Missing | LinkStatus::Broken => {
                 match linker::create_link_quiet(&link_path, &target, label, is_dir) {
                     Ok((true, msg)) => {
@@ -886,6 +888,15 @@ impl ToolApp {
                     self.set_status(format!("✗ Migration failed: {}", e));
                 }
             }
+        } else if !target.exists() {
+            let msg = format!(
+                "{} not linked: {} does not exist",
+                label,
+                contract_tilde(target)
+            );
+            self.log
+                .push(LogLevel::Error, format!("[{}] {}", tool_key, msg));
+            self.set_status(format!("✗ {}", msg));
         } else {
             let backup = linker::backup_path(link_path);
             match std::fs::rename(link_path, &backup) {
@@ -1157,7 +1168,7 @@ impl ToolApp {
                     let status = linker::check_link(&link_path, &target, is_dir);
                     match status {
                         LinkStatus::Linked => {
-                            match linker::remove_link_quiet(&link_path, feature, is_dir) {
+                            match linker::remove_link_quiet(&link_path, &target, feature, is_dir) {
                                 Ok((true, msg)) => {
                                     self.log
                                         .push(LogLevel::Success, format!("[{}] {}", key, msg));
@@ -2561,6 +2572,23 @@ mod tests {
                 vec![]
             },
         }
+    }
+
+    #[test]
+    fn linking_with_a_missing_central_prompt_keeps_the_tools_prompt() {
+        let tmp = TempDir::new().unwrap();
+        let dir = tmp.path().join("claude");
+        std::fs::create_dir(&dir).unwrap();
+        let prompt = dir.join("PROMPT.md");
+        std::fs::write(&prompt, "my-own-prompt").unwrap();
+        let tool = test_tool_config("Claude Code", &dir.to_string_lossy(), false);
+        let mut config = test_config_with_tools(vec![("claude", tool)]);
+        config.agm.prompt_source = tmp.path().join("gone.md").to_string_lossy().into_owned();
+
+        ToolApp::new(config, None).toggle_link("claude", &LinkField::Prompt);
+
+        assert_eq!(std::fs::read_to_string(&prompt).unwrap(), "my-own-prompt");
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
     }
 
     #[test]

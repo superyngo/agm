@@ -211,8 +211,8 @@ fn prepare_link(
         if platform::same_file(link, source).unwrap_or(false) {
             return Ok(());
         }
-        let content = fs::read_to_string(link).unwrap_or_default();
-        if content.trim().is_empty() {
+        // A prompt that cannot be read (not UTF-8, no permission) is not blank: back it up.
+        if fs::read_to_string(link).is_ok_and(|s| s.trim().is_empty()) {
             fs::remove_file(link)?;
         } else {
             let backup = linker::backup_path(link);
@@ -245,6 +245,7 @@ fn prepare_link(
 }
 
 fn link_tool(config: &config::Config, key: &str, tool: &config::ToolConfig) -> anyhow::Result<()> {
+    let mut missing_prompt = None;
     for feature in &FEATURES {
         if config.agm.is_disabled(feature.key) {
             continue;
@@ -272,8 +273,26 @@ fn link_tool(config: &config::Config, key: &str, tool: &config::ToolConfig) -> a
             }
         };
         let source = feature_source(config, feature);
+        // Leave the tool's prompt alone rather than swap it for a dangling link, and still
+        // link the other features before failing.
+        if !feature.is_dir && !source.exists() {
+            println!(
+                "  {} {} not linked: {} does not exist",
+                "warn".yellow(),
+                feature.key,
+                paths::contract_tilde(&source)
+            );
+            missing_prompt = Some(source);
+            continue;
+        }
         prepare_link(config, key, tool, feature, &link, &source)?;
         linker::create_link(&link, &source, feature.key, feature.is_dir)?;
+    }
+    if let Some(source) = missing_prompt {
+        anyhow::bail!(
+            "central prompt {} does not exist",
+            paths::contract_tilde(&source)
+        );
     }
     Ok(())
 }
@@ -370,7 +389,7 @@ fn unlink_tool(config: &config::Config, tool: &config::ToolConfig) -> anyhow::Re
             }
         };
         let source = feature_source(config, feature);
-        if linker::remove_link(&link, feature.key, feature.is_dir)?
+        if linker::remove_link(&link, &source, feature.key, feature.is_dir)?
             && linker::detach_copy(&source, &link, feature.is_dir)?
         {
             println!("  {} {} copied back", " ok ".green(), feature.key);

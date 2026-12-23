@@ -42,8 +42,7 @@ config.rs  paths.rs     configuration, used by every layer above
 
 Nothing below `linker.rs` prints; `skills.rs` and the `*_quiet` linker functions return messages
 so the TUI can render them. `platform.rs` is the sole `#[cfg]` boundary — no other module
-branches on the operating system (`platform::plain_file_may_be_link`, `links_can_dangle` and
-`native_separators` expose the few differences). Both are invariants (ADR 0003, ADR 0005).
+branches on the operating system (`platform::links_can_dangle` and `native_separators` expose the few differences). Both are invariants (ADR 0003, ADR 0005).
 `Config::resolve_link` returns *why* a link path is unavailable instead of printing.
 
 ## Data flow — `agm tool link`
@@ -92,4 +91,6 @@ cargo test -- --nocapture  # show println! output
 
 Unit tests live in each module behind `#[cfg(test)]` and use `tempfile`; `tests/cli.rs` is an
 integration test using `assert_cmd`, while `tests/source_ops.rs` directly tests the `agm::skills`
-API without `assert_cmd`. See [releasing.md](releasing.md) for the release process.
+API without `assert_cmd`. `.github/workflows/ci.yml` runs `cargo fmt --check` (Linux), clippy with
+warnings denied, and the tests on Linux, macOS and Windows for pushes to `main` and pull requests.
+See [releasing.md](releasing.md) for the release process.
