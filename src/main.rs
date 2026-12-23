@@ -389,7 +389,7 @@ fn unlink_tool(config: &config::Config, tool: &config::ToolConfig) -> anyhow::Re
             }
         };
         let source = feature_source(config, feature);
-        if linker::remove_link(&link, feature.key, feature.is_dir)?
+        if linker::remove_link(&link, &source, feature.key, feature.is_dir)?
             && linker::detach_copy(&source, &link, feature.is_dir)?
         {
             println!("  {} {} copied back", " ok ".green(), feature.key);

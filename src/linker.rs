@@ -186,43 +186,25 @@ fn do_link(target: &Path, link_path: &Path, is_dir: bool) -> std::io::Result<()>
     }
 }
 
-/// Remove a link if it exists. Returns Ok(true) if removed.
-/// `is_dir` selects directory-link detection vs file-link detection.
-pub fn remove_link(link_path: &Path, label: &str, is_dir: bool) -> anyhow::Result<bool> {
-    if link_path.symlink_metadata().is_err() {
-        println!("  {} {} not found", "skip".yellow(), label);
-        return Ok(false);
-    }
-
-    if is_dir {
-        if platform::is_dir_link(link_path) {
-            platform::remove_link(link_path)?;
-            println!("  {} {} removed", " ok ".green(), label);
-            Ok(true)
-        } else {
-            println!("  {} {} is not a link, skipping", "warn".red(), label);
-            Ok(false)
-        }
+/// Remove the link at `link_path` if it is AGM's, i.e. it points at `expected_target`.
+/// Returns Ok(true) if removed; anything else at the path is left in place and reported.
+pub fn remove_link(
+    link_path: &Path,
+    expected_target: &Path,
+    label: &str,
+    is_dir: bool,
+) -> anyhow::Result<bool> {
+    let missing = link_path.symlink_metadata().is_err();
+    let (removed, msg) = remove_link_quiet(link_path, expected_target, label, is_dir)?;
+    let tag = if removed {
+        " ok ".green()
+    } else if missing {
+        "skip".yellow()
     } else {
-        // File link: symlink on Unix, hardlink on Windows
-        if fs::read_link(link_path).is_ok() {
-            // Symlink (Unix)
-            platform::remove_link(link_path)?;
-            println!("  {} {} removed", " ok ".green(), label);
-            Ok(true)
-        } else {
-            // Not a symlink — on Windows, hardlinks appear as regular files.
-            // Safe to remove since this is only called on known managed paths.
-            if platform::plain_file_may_be_link() {
-                platform::remove_link(link_path)?;
-                println!("  {} {} removed", " ok ".green(), label);
-                Ok(true)
-            } else {
-                println!("  {} {} is not a symlink, skipping", "warn".red(), label);
-                Ok(false)
-            }
-        }
-    }
+        "warn".red()
+    };
+    println!("  {} {}", tag, msg);
+    Ok(removed)
 }
 
 /// Create a link, returning a status message instead of printing.
@@ -266,29 +248,28 @@ pub fn create_link_quiet(
     }
 }
 
-/// Remove a link, returning a status message instead of printing.
+/// Like [`remove_link`], returning a status message instead of printing.
 /// Returns Ok((removed, message)).
 pub fn remove_link_quiet(
     link_path: &Path,
+    expected_target: &Path,
     label: &str,
     is_dir: bool,
 ) -> anyhow::Result<(bool, String)> {
-    if link_path.symlink_metadata().is_err() {
-        return Ok((false, format!("{} not found", label)));
-    }
-
-    if is_dir {
-        if platform::is_dir_link(link_path) {
+    match check_link(link_path, expected_target, is_dir) {
+        LinkStatus::Linked | LinkStatus::Broken => {
             platform::remove_link(link_path)?;
             Ok((true, format!("{} removed", label)))
-        } else {
-            Ok((false, format!("{} is not a link, skipping", label)))
         }
-    } else if fs::read_link(link_path).is_ok() || platform::plain_file_may_be_link() {
-        platform::remove_link(link_path)?;
-        Ok((true, format!("{} removed", label)))
-    } else {
-        Ok((false, format!("{} is not a symlink, skipping", label)))
+        LinkStatus::Missing => Ok((false, format!("{} not found", label))),
+        LinkStatus::Wrong(actual) => Ok((
+            false,
+            format!("{} points to {}, left in place", label, actual),
+        )),
+        LinkStatus::Blocked => Ok((
+            false,
+            format!("{} is not a link to the store, left in place", label),
+        )),
     }
 }
 
@@ -391,7 +372,7 @@ mod tests {
         fs::create_dir(&target).unwrap();
         let link = tmp.path().join("link");
         platform::link_dir(&target, &link).unwrap();
-        let removed = remove_link(&link, "test", true).unwrap();
+        let removed = remove_link(&link, &target, "test", true).unwrap();
         assert!(removed);
         assert!(!platform::is_dir_link(&link));
     }
@@ -403,7 +384,7 @@ mod tests {
         fs::write(&target, "content").unwrap();
         let link = tmp.path().join("link");
         platform::link_file(&target, &link).unwrap();
-        let removed = remove_link(&link, "test", false).unwrap();
+        let removed = remove_link(&link, &target, "test", false).unwrap();
         assert!(removed);
         assert!(!link.exists());
         assert!(target.exists());
@@ -478,10 +459,31 @@ mod branch_tests {
     #[test]
     fn remove_refuses_real_dir_and_missing() {
         let t = tempdir().unwrap();
+        let store = t.path().join("store");
         let real = t.path().join("real");
         std::fs::create_dir(&real).unwrap();
-        assert!(!remove_link(&real, "x", true).unwrap());
+        assert!(!remove_link(&real, &store, "x", true).unwrap());
         assert!(real.is_dir());
-        assert!(!remove_link(&t.path().join("nope"), "x", true).unwrap());
+        assert!(!remove_link(&t.path().join("nope"), &store, "x", true).unwrap());
+    }
+    #[test]
+    fn remove_refuses_links_and_files_that_are_not_ours() {
+        let t = tempdir().unwrap();
+        let p = |n: &str| t.path().join(n);
+        for d in ["store", "other"] {
+            std::fs::create_dir(p(d)).unwrap();
+        }
+        for f in ["central.md", "other.md", "real.md"] {
+            std::fs::write(p(f), f).unwrap();
+        }
+        platform::link_dir(&p("other"), &p("dir-link")).unwrap();
+        platform::link_file(&p("other.md"), &p("file-link.md")).unwrap();
+
+        assert!(!remove_link(&p("dir-link"), &p("store"), "x", true).unwrap());
+        assert!(platform::is_dir_link(&p("dir-link")));
+        for f in ["file-link.md", "real.md"] {
+            assert!(!remove_link(&p(f), &p("central.md"), "x", false).unwrap());
+            assert!(p(f).is_file());
+        }
     }
 }

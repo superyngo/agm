@@ -237,3 +237,37 @@ fn link_with_missing_central_prompt_keeps_the_tools_prompt_and_fails() {
     assert!(h.join(".local/share/agm/skills/real/SKILL.md").is_file());
     assert!(fs::read_dir(h.join(".claude/agents")).is_ok());
 }
+
+/// Links that point somewhere other than the configured store are not AGM's to remove.
+#[test]
+fn unlink_leaves_links_that_point_elsewhere() {
+    let home = setup();
+    let h = home.path();
+    let store = h.join(".local/share/agm");
+    write(&store.join("prompts/MASTER.md"), "old-central");
+    write(&store.join("skills/old/SKILL.md"), "old-skill");
+    agm(h).args(["tool", "link"]).assert().success();
+
+    // Point the config at other stores: the existing links are now foreign.
+    write(&h.join("other/MASTER.md"), "new-central");
+    write(&h.join("other/skills/new/SKILL.md"), "new-skill");
+    let config = h.join(".config/agm/config.toml");
+    let text = fs::read_to_string(&config)
+        .unwrap()
+        .replace("~/.local/share/agm/prompts/MASTER.md", "~/other/MASTER.md")
+        .replace("~/.local/share/agm/skills", "~/other/skills");
+    fs::write(&config, text).unwrap();
+
+    agm(h).args(["tool", "unlink"]).assert().success();
+
+    assert_eq!(
+        fs::read_to_string(h.join(".claude/CLAUDE.md")).unwrap(),
+        "old-central"
+    );
+    let skills = h.join(".claude/skills");
+    assert_eq!(
+        fs::read_to_string(skills.join("old/SKILL.md")).unwrap(),
+        "old-skill"
+    );
+    assert!(!skills.join("new").exists());
+}

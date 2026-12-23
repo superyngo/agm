@@ -53,11 +53,15 @@ directory, removing an empty one, backing up a non-empty **Prompt** — happens 
 
 ## `remove_link`
 
-- Nothing at the path → `skip <label> not found`, returns `false`.
-- Directory: removed only if `platform::is_dir_link` says it is a directory link; otherwise
-  warned and skipped.
-- File: removed if it is a symlink. On Windows, a non-symlink at a managed path is also removed
-  (it is assumed to be the hardlink); on Unix a non-symlink is warned and skipped.
+Removes only AGM's own link, decided by the **Link status** against the expected target:
+
+| Status | Action | Returns |
+|---|---|---|
+| `Linked`, `Broken` | remove the link | `true` |
+| `Missing` | nothing — prints `skip <label> not found` | `false` |
+| `Wrong`, `Blocked` | **refuse**, warn that it is left in place | `false` |
+
+On Windows a hardlink whose file was replaced (an editor's atomic save) is `Blocked`, so it stays.
 
 ## Quiet variants
 

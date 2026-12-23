@@ -755,22 +755,24 @@ impl ToolApp {
 
         let status = linker::check_link(&link_path, &target, is_dir);
         match status {
-            LinkStatus::Linked => match linker::remove_link_quiet(&link_path, label, is_dir) {
-                Ok((true, msg)) => {
-                    self.log
-                        .push(LogLevel::Success, format!("[{}] {}", tool_key, msg));
-                    self.recover_after_unlink(tool_key, field, &link_path);
-                    self.set_status(format!("✓ {} {} unlinked", tool_key, label));
+            LinkStatus::Linked => {
+                match linker::remove_link_quiet(&link_path, &target, label, is_dir) {
+                    Ok((true, msg)) => {
+                        self.log
+                            .push(LogLevel::Success, format!("[{}] {}", tool_key, msg));
+                        self.recover_after_unlink(tool_key, field, &link_path);
+                        self.set_status(format!("✓ {} {} unlinked", tool_key, label));
+                    }
+                    Ok((false, msg)) => self.set_status(msg),
+                    Err(e) => {
+                        self.log.push(
+                            LogLevel::Error,
+                            format!("[{}] Unlink {} failed: {}", tool_key, label, e),
+                        );
+                        self.set_status(format!("✗ {}", e));
+                    }
                 }
-                Ok((false, msg)) => self.set_status(msg),
-                Err(e) => {
-                    self.log.push(
-                        LogLevel::Error,
-                        format!("[{}] Unlink {} failed: {}", tool_key, label, e),
-                    );
-                    self.set_status(format!("✗ {}", e));
-                }
-            },
+            }
             LinkStatus::Missing | LinkStatus::Broken => {
                 match linker::create_link_quiet(&link_path, &target, label, is_dir) {
                     Ok((true, msg)) => {
@@ -1166,7 +1168,7 @@ impl ToolApp {
                     let status = linker::check_link(&link_path, &target, is_dir);
                     match status {
                         LinkStatus::Linked => {
-                            match linker::remove_link_quiet(&link_path, feature, is_dir) {
+                            match linker::remove_link_quiet(&link_path, &target, feature, is_dir) {
                                 Ok((true, msg)) => {
                                     self.log
                                         .push(LogLevel::Success, format!("[{}] {}", key, msg));

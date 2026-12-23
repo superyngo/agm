@@ -49,12 +49,6 @@ pub fn same_file(a: &Path, b: &Path) -> io::Result<bool> {
     sys::same_file(a, b)
 }
 
-/// True where a file link is a hardlink that looks like a plain file (Windows), so a
-/// non-symlink file at a managed path is still one of our links.
-pub fn plain_file_may_be_link() -> bool {
-    sys::PLAIN_FILE_MAY_BE_LINK
-}
-
 /// True where a link can outlive (dangle after) deletion of its target.
 pub fn links_can_dangle() -> bool {
     !sys::PLAIN_FILE_MAY_BE_LINK

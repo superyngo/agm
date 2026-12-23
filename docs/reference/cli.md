@@ -76,7 +76,8 @@ dir** itself (a warning is printed and the field skipped, `Config::resolved_link
 For every installed **Tool** and each of the four **Feature**s: remove the link, and if removal
 succeeded, **copy the Central store content back** into the tool's own path
 (`skills::copy_dir_resolved`, which follows symlinks so the tool gets real files, or `fs::copy`
-for the **Prompt**). A path that is not a link is left untouched with a warning. Unlink is
+for the **Prompt**). A path that is not a link, or a link
+that points somewhere other than the store, is left untouched with a warning. Unlink is
 therefore not a pure inverse of link — the tool ends up with real copies, not the pre-AGM
 content. The **Tool Manager** unlinks with the same semantics (`linker::detach_copy`).
 

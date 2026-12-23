@@ -2576,7 +2576,7 @@ mod tests {
         );
 
         // Step 3: Unlink
-        linker::remove_link_quiet(&tool_skills, "skills", true).unwrap();
+        linker::remove_link_quiet(&tool_skills, &agm, "skills", true).unwrap();
         assert!(!tool_skills.exists());
 
         // Step 4: Restore (simulating recover_after_unlink for Skills)
@@ -2627,7 +2627,7 @@ mod tests {
         );
 
         // Step 3: Unlink
-        linker::remove_link_quiet(&tool_agents, "agents", true).unwrap();
+        linker::remove_link_quiet(&tool_agents, &agm, "agents", true).unwrap();
         assert!(!tool_agents.exists());
 
         // Step 4: Restore (simulating recover_after_unlink for Agents)
@@ -2667,7 +2667,7 @@ mod tests {
         assert_eq!(fs::read_to_string(&prompt_path).unwrap(), "# agm Prompt");
 
         // Step 3: Unlink
-        linker::remove_link_quiet(&prompt_path, "prompt", false).unwrap();
+        linker::remove_link_quiet(&prompt_path, &agm_prompt, "prompt", false).unwrap();
         assert!(!prompt_path.exists());
 
         // Step 4: Restore (simulating recover_after_unlink for Prompt)
