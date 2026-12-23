@@ -154,3 +154,68 @@ fn unlink_leaves_a_never_linked_prompt_alone() {
     agm(h).args(["tool", "unlink"]).assert().success();
     assert_eq!(fs::read_to_string(&prompt).unwrap(), "my-own-prompt");
 }
+
+/// The `.bak` files next to Claude's prompt.
+fn prompt_backups(home: &Path) -> Vec<Vec<u8>> {
+    fs::read_dir(home.join(".claude"))
+        .unwrap()
+        .flatten()
+        .filter(|e| {
+            let n = e.file_name().to_string_lossy().to_string();
+            n.starts_with("CLAUDE.md.") && n.ends_with(".bak")
+        })
+        .map(|e| fs::read(e.path()).unwrap())
+        .collect()
+}
+
+#[test]
+fn link_backs_up_a_prompt_that_is_not_utf8() {
+    let big5: &[u8] = b"\xa7\x41\xa6\x6e";
+    let utf16: &[u8] = b"\xff\xfeh\0i\0";
+    for body in [big5, utf16] {
+        let home = setup();
+        let h = home.path();
+        fs::write(h.join(".claude/CLAUDE.md"), body).unwrap();
+        agm(h).args(["tool", "link"]).assert().success();
+        assert_eq!(prompt_backups(h), [body.to_vec()]);
+    }
+}
+
+#[test]
+fn link_backs_up_a_prompt_it_may_not_read() {
+    // Windows has no `chmod`; the non-UTF-8 test covers the same branch there.
+    if !cfg!(unix) {
+        return;
+    }
+    let chmod = |mode: &str, p: &Path| {
+        let ok = std::process::Command::new("chmod")
+            .arg(mode)
+            .arg(p)
+            .status();
+        assert!(ok.unwrap().success());
+    };
+    let home = setup();
+    let h = home.path();
+    let prompt = h.join(".claude/CLAUDE.md");
+    write(&prompt, "secret-prompt");
+    chmod("000", &prompt);
+    agm(h).args(["tool", "link"]).assert().success();
+    for e in fs::read_dir(h.join(".claude")).unwrap().flatten() {
+        if e.file_name().to_string_lossy().ends_with(".bak") {
+            chmod("600", &e.path());
+        }
+    }
+    assert_eq!(prompt_backups(h), [b"secret-prompt".to_vec()]);
+}
+
+#[test]
+fn link_replaces_a_blank_prompt_without_a_backup() {
+    let home = setup();
+    let h = home.path();
+    write(&h.join(".local/share/agm/prompts/MASTER.md"), "central");
+    let prompt = h.join(".claude/CLAUDE.md");
+    write(&prompt, " \n\t\n");
+    agm(h).args(["tool", "link"]).assert().success();
+    assert!(prompt_backups(h).is_empty());
+    assert_eq!(fs::read_to_string(&prompt).unwrap(), "central");
+}

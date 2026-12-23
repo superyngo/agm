@@ -211,8 +211,8 @@ fn prepare_link(
         if platform::same_file(link, source).unwrap_or(false) {
             return Ok(());
         }
-        let content = fs::read_to_string(link).unwrap_or_default();
-        if content.trim().is_empty() {
+        // A prompt that cannot be read (not UTF-8, no permission) is not blank: back it up.
+        if fs::read_to_string(link).is_ok_and(|s| s.trim().is_empty()) {
             fs::remove_file(link)?;
         } else {
             let backup = linker::backup_path(link);

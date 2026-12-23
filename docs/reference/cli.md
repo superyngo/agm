@@ -61,7 +61,7 @@ Per-**Feature** pre-handling before the link is created:
 | Link to a different target | old link removed, relinked | old link removed, relinked |
 | Real directory with content | recognised items **migrated** to `source/agm_tools/<tool key>/` (`agents/`, `commands/` subdirectories for those kinds); anything left behind (unrecognised files, the tool's own copy of an item already in the store) is kept by renaming the directory to `<dir>.agm-<YYYYMMDD_HHMMSS>.bak` and reported | n/a |
 | Empty real directory | removed, then linked | n/a |
-| Real file with content | n/a | renamed to `<name>.<YYYYMMDD_HHMMSS>.bak`, then linked |
+| Real file with content, or one that cannot be read as UTF-8 text | n/a | renamed to `<name>.<YYYYMMDD_HHMMSS>.bak`, then linked |
 | Real file that is blank | n/a | deleted, then linked |
 
 A **Feature** is skipped when it is listed in `agm.disabled`, or when the **Tool**'s
