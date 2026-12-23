@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.19.1] - 2026-12-23
+
 ### 2026-12-23
 
 - docs: close BACKLOG B86, confirmed on the v0.19.0 Release page
