@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12-25
+
+- docs: add `docs/note/` with six lessons from the 2026-12-23 audit fixes, sent to the skills repo (harvest-lessons)
+
 ## [v0.19.1] - 2026-12-23
 
 ### 2026-12-23
