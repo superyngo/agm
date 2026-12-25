@@ -14,7 +14,7 @@ back it up. The comparison added in `f407d12` follows this: whatever cannot be r
 Reproduced on the real binary on macOS; the Windows half of H3 failed on a Windows CI runner before the
 fix.
 
-- Sent (2026-12-25) → wens-dev-principles: new `cli` rule, proof before a destructive step; unknown means keep or back up
+- Absorbed (2026-12-25): wens-dev-principles 2.5.0 `files.prove-before-destroy`
 
 ### 2. Saving a config changes only the tool's own setting
 
@@ -29,7 +29,7 @@ drops when it saves. The symlink part is also lesson 4 of `~/repos/confy/docs/no
 which asks the user when the file changed outside; new here is that a settings change needs no question,
 because it can be applied to the file as it is now.
 
-- Sent (2026-12-25) → wens-dev-principles: new `cli` rule on saving a config: symlink kept, outside edits kept, invalid file not overwritten
+- Absorbed (2026-12-25): wens-dev-principles 2.5.0 `files.save-contract`, `files.broken-config`
 
 ### 3. A Windows hardlink is not a symlink: compare identity, and link again after a replacement
 
@@ -47,7 +47,7 @@ treating it like a symlink:
 The first two failed on a Windows CI runner before the fix. The third was only simulated, by renaming a
 new file over the old one in a unit test; no real pull was run on Windows.
 
-- Sent (2026-12-25) → rust-crossplatform-app: platform practices gain the behavior of Windows hardlinks used as file links
+- Absorbed (2026-12-25): rust-crossplatform-app 1.2.0 `platform-practices.md`, Windows
 
 ### 4. Before moving a user's directory, handle the relative links in it
 
@@ -60,7 +60,7 @@ moved; a target that moves too is copied, before anything moves.
 
 H2 was reproduced on macOS. B85 was found by reading the code and is covered by an e2e test.
 
-- Sent (2026-12-25) → wens-dev-principles: new `cli` rule on relative links when moving a user's files
+- Absorbed (2026-12-25): wens-dev-principles 2.5.0 `files.relative-links`
 
 ### 5. Test a command and its inverse over several cycles, not once
 
@@ -72,7 +72,7 @@ state after each cycle is the same.
 
 Reproduced on the real binary on macOS.
 
-- Sent (2026-12-25) → wens-dev-principles: new `debug` rule on testing inverse commands over repeated cycles
+- Absorbed (2026-12-25): wens-dev-principles 2.5.0 `debug.beyond-one-step`
 
 ## Cases
 

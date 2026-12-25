@@ -7,7 +7,9 @@ last checked against the tree — not when it was opened.
 
 ## Open
 
-_None._
+| ID | Opened | Verified | Pri | Finding | Evidence | Effort | Acceptance |
+|---|---|---|---|---|---|---|---|
+| B88 | 2026-12-25 | 2026-12-25 | P3 | Release workflow, behind `create-release-workflow` 1.4.0: the gnu builds run on `ubuntu-latest` and ask for glibc 2.39, so they do not start on Debian 12 or Ubuntu 22.04; the musl files do not have this limit; publishing does not wait for the tests on Linux and macOS | `.github/workflows/release.yml` `build` matrix, `release` `needs: build`; v0.19.1 aarch64 on `debian:12-slim`: `GLIBC_2.39 not found`, and a build of the same version on Ubuntu 22.04 starts there | S | gnu legs name their image and check their glibc; the release text names the musl file first; the `release` job needs a test job |
 
 ## Pending verification
 

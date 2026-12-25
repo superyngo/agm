@@ -16,7 +16,7 @@ A manual draft release and the tag-triggered releases v0.19.0 and v0.19.1 succee
 `actions: write` was not needed. The weakness was found by reading; no attack was tried. Nothing updates
 the pins automatically, so they need a reminder or a bot. Not tested: a private repository.
 
-- Sent (2026-12-25) → create-release-workflow: correct §Workflow Requirements, §Cross-Compilation and §Audit, which ask for workflow-wide write permissions, mutable action tags and an unpinned `cross`
+- Absorbed (2026-12-25): create-release-workflow 1.4.0 `permissions-and-pins.md`, §Audit
 
 ## Cases
 
