@@ -5,7 +5,7 @@ stay here; everything else lives under `docs/`. The agent instruction file [`AGE
 `CLAUDE.md` and `GEMINI.md`) and `.github/copilot-instructions.md` carry repo conduct only and
 point back here.
 
-Guide: repo-guides 5.4.0
+Guide: repo-guides 5.6.1
 Profile: dev
 VCS: git
 
