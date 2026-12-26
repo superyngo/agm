@@ -10,6 +10,7 @@ last checked against the tree — not when it was opened.
 | ID | Opened | Verified | Pri | Finding | Evidence | Effort | Acceptance |
 |---|---|---|---|---|---|---|---|
 | B88 | 2026-12-25 | 2026-12-25 | P3 | Release workflow, behind `create-release-workflow` 1.4.0: the gnu builds run on `ubuntu-latest` and ask for glibc 2.39, so they do not start on Debian 12 or Ubuntu 22.04; the musl files do not have this limit; publishing does not wait for the tests on Linux and macOS | `.github/workflows/release.yml` `build` matrix, `release` `needs: build`; v0.19.1 aarch64 on `debian:12-slim`: `GLIBC_2.39 not found`, and a build of the same version on Ubuntu 22.04 starts there | S | gnu legs name their image and check their glibc; the release text names the musl file first; the `release` job needs a test job |
+| B89 | 2026-12-26 | 2026-12-26 | P3 | Backups are kept beside the original in the tool's own config folder (`~/.claude/commands.agm-<time>.bak`, `~/.claude/CLAUDE.<time>.bak`) and pile up there. If a tool loads such a folder whole, it loads the backup too, as wenv found with `~/.bashrc.d`. By reading; whether any supported tool does so was not tested | `src/linker.rs` `backup_path` (used in `src/main.rs` `prepare_link` and `src/tui/tool.rs`); `src/skills.rs` `finish_migration_dir` | S | Known for each supported tool whether it loads a `.bak` beside its prompt, skills, agents or commands; if one does, or the owner prefers it, backups go to agm's own state folder under the full path (`wens-dev-principles files.backup-elsewhere`) |
 
 ## Pending verification
 

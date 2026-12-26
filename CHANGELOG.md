@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12-26
+
+- docs: open BACKLOG B89 (backups beside the original in the tools' config folders)
+
 ### 2026-12-25
 
 - docs: the six lessons are absorbed by the skills repo; open BACKLOG B88 (glibc of the gnu builds, tests before publishing)
