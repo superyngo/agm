@@ -86,10 +86,11 @@ change, no recompile — see [`../adr/0001-config-only-tool-registry.md`](../adr
 
 ## Pre-registered tools
 
-`Config::default_config` ships eight tools. All use `skills`, `agents`, and `commands` as their
+`Config::default_config` ships nine tools. All use `skills`, `agents`, and `commands` as their
 **Feature** directory names, except `agy`: Antigravity reads personal skills and agents from
 `~/.gemini/config/` (shared by the Antigravity App and CLI) and has no commands concept, so it uses
-`config/skills`, `config/agents` and an empty `commands_dir`.
+`config/skills`, `config/agents` and an empty `commands_dir`; and `freehand`, which has no agents concept
+and an empty `agents_dir` (see [the FreeHand note](../note/freehand-config-layout.md)).
 
 Defaults only seed a fresh config. To move an existing install to the new `agy` layout, run
 `agm tool unlink`, edit `[tools.agy]`, then `agm tool link`; otherwise the old
@@ -102,6 +103,7 @@ Defaults only seed a fresh config. To move an existing install to the new `agy` 
 | `codex` | Codex | `~/.codex` | `AGENTS.md` | `config.toml` | `auth.json` | `config.toml` |
 | `copilot` | Copilot CLI | `~/.copilot` | `AGENTS.md` | `config.json` | `config.json` | `mcp-config.json` |
 | `crush` | Crush | `~/.config/crush` | `AGENTS.md` | `crush.json` | `crush.json` | `crush.json` |
+| `freehand` | FreeHand | `~/.freehand` | `AGENTS.md` | `config.json` | `auth.json` | `config.json` |
 | `omp` | OMP | `~/.omp/agent` | `SYSTEM.md` | `config.yml` | — | `mcp.json` |
 | `opencode` | OpenCode | `~/.config/opencode` | `AGENTS.md` | `opencode.json` | `~/.local/share/opencode/auth.json` | `opencode.json` |
 | `pi` | Pi | `~/.pi/agent` | `AGENTS.md` | `settings.json` | `auth.json` | — |

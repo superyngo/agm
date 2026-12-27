@@ -197,6 +197,20 @@ impl Config {
             },
         );
         tools.insert(
+            "freehand".into(),
+            ToolConfig {
+                name: "FreeHand".into(),
+                config_dir: "~/.freehand".into(),
+                settings: vec!["config.json".into()],
+                auth: vec!["auth.json".into()],
+                prompt_filename: "AGENTS.md".into(),
+                skills_dir: "skills".into(),
+                agents_dir: String::new(),
+                commands_dir: "commands".into(),
+                mcp: vec!["config.json".into()],
+            },
+        );
+        tools.insert(
             "opencode".into(),
             ToolConfig {
                 name: "OpenCode".into(),
@@ -413,13 +427,14 @@ mod tests {
         let config = Config::default_config();
         let toml_str = toml::to_string_pretty(&config).unwrap();
         let parsed: Config = toml::from_str(&toml_str).unwrap();
-        assert_eq!(parsed.tools.len(), 8);
+        assert_eq!(parsed.tools.len(), 9);
         assert!(parsed.tools.contains_key("omp"));
         assert!(parsed.tools.contains_key("claude"));
         assert!(parsed.tools.contains_key("codex"));
         assert!(parsed.tools.contains_key("copilot"));
         assert!(parsed.tools.contains_key("crush"));
         assert!(parsed.tools.contains_key("agy"));
+        assert!(parsed.tools.contains_key("freehand"));
         assert!(parsed.tools.contains_key("opencode"));
         assert!(parsed.tools.contains_key("pi"));
     }
@@ -627,10 +642,10 @@ source_dir = "~/p/source"
     fn test_new_tools_have_agents_dir() {
         let config = Config::default_config();
         for (key, tool) in &config.tools {
-            let expected = if key == "agy" {
-                "config/agents"
-            } else {
-                "agents"
+            let expected = match key.as_str() {
+                "agy" => "config/agents",
+                "freehand" => "", // no agents concept
+                _ => "agents",
             };
             assert_eq!(
                 tool.agents_dir, expected,

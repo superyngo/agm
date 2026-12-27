@@ -220,12 +220,13 @@ See [`CONTEXT.md`](CONTEXT.md) for the documentation index, or
 
 ## Supported Tools
 
-Out of the box support for 8 tools:
+Out of the box support for 9 tools:
 - Claude Code (`~/.claude`)
 - Codex CLI (`~/.codex`)
 - Copilot CLI (`~/.copilot`)
 - Crush (`~/.config/crush`)
 - Antigravity CLI (`~/.gemini`)
+- FreeHand (`~/.freehand`)
 - OpenCode (`~/.config/opencode`)
 - Pi (`~/.pi/agent`)
 - OMP (`~/.omp/agent`)

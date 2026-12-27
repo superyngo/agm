@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 2026-12-27
 
+- feat: FreeHand (`freehand`, `~/.freehand`) is a pre-registered tool; an existing `config.toml` needs the `[tools.freehand]` table added by hand
+- docs: add a note on where FreeHand keeps its configuration; open BACKLOG B90 (`FREEHAND_HOME`) and B91 (check on a real install)
 - ci: pause the macOS job, because GitHub has no free macOS runners; release builds keep macOS
 
 ### 2026-12-26
